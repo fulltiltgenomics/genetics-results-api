@@ -7,8 +7,10 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 import app.config.cell_type_expression as cell_type_expression_config
+import app.config.gene_constraint as gene_constraint_config
 import app.config.gene_summary as gene_summary_config
 import app.config.protein_structure as protein_structure_config
+import app.config.trait_embeddings as trait_embeddings_config
 from app.core.auth import warn_if_wildcard_allow_list
 from app.core.logging_config import setup_logging
 from app.core.query_params import reject_unknown_query_params
@@ -26,6 +28,7 @@ from app.routers import (
     exome_results,
     expression,
     gene_based,
+    gene_constraint,
     gene_disease,
     gene_groups,
     gene_summary,
@@ -40,6 +43,7 @@ from app.routers import (
     rsid,
     search,
     summary_stats,
+    trait_embeddings,
     variant_annotation,
     variant_effect,
     variant_set,
@@ -153,6 +157,24 @@ def include_gene_summary(app: FastAPI) -> bool:
     return True
 
 
+def include_gene_constraint(app: FastAPI) -> bool:
+    """Register the gene constraint route only where the profile names a file, for the
+    reason `include_cell_type_expression` gives."""
+    if gene_constraint_config.file is None:
+        return False
+    app.include_router(gene_constraint.router, prefix="/api/v1", tags=["gene-constraint"])
+    return True
+
+
+def include_trait_embeddings(app: FastAPI) -> bool:
+    """Register the trait search and similarity routes only where the deployment names a
+    release, for the reason `include_cell_type_expression` gives."""
+    if trait_embeddings_config.release_pointer is None:
+        return False
+    app.include_router(trait_embeddings.router, prefix="/api/v1", tags=["trait-embeddings"])
+    return True
+
+
 # FastAPI registers its docs/openapi routes with Starlette's add_route, which does NOT
 # apply the app-level `dependencies` below — so the built-in docs_url/redoc_url/openapi_url
 # were served without auth_required. Combined with the auth-gateway's `Authorization: Bearer`
@@ -206,6 +228,8 @@ app.include_router(expression.router, prefix="/api/v1", tags=["expression"])
 include_cell_type_expression(app)
 include_protein_structure(app)
 include_gene_summary(app)
+include_gene_constraint(app)
+include_trait_embeddings(app)
 app.include_router(genes.router, prefix="/api/v1", tags=["genes"])
 app.include_router(gene_groups.router, prefix="/api/v1", tags=["gene-groups"])
 app.include_router(gene_disease.router, prefix="/api/v1", tags=["gene-disease"])

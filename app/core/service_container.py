@@ -213,6 +213,10 @@ def _register_services():
         )
         return CellTypeExpressionAccess()
 
+    def create_trait_embeddings():
+        from app.services.trait_embeddings import TraitEmbeddingAccess
+        return TraitEmbeddingAccess()
+
     def create_protein_structure():
         from app.services.data_access_protein_structure import ProteinStructureData
         return ProteinStructureData()
@@ -233,6 +237,10 @@ def _register_services():
     def create_gene_disease_data():
         from app.services.gene_disease_data import GeneDiseaseData
         return GeneDiseaseData()
+
+    def create_gene_constraint_data():
+        from app.services.gene_constraint_data import GeneConstraintData
+        return GeneConstraintData()
 
     def create_gene_summary_access():
         from app.services.gene_summary_access import GeneSummaryAccess
@@ -321,6 +329,9 @@ def _register_services():
         "data_access_cell_type_expression", create_data_access_cell_type_expression, Warm.ASYNC
     )
     container.register("protein_structure", create_protein_structure, Warm.ASYNC)
+    # warm_all loads the release (model included) where the profile names a pointer, and
+    # returns at once where it does not
+    container.register("trait_embeddings", create_trait_embeddings, Warm.ASYNC)
     container.register("gene_name_mapping", create_gene_name_mapping, Warm.THREAD)
     container.register(
         "gene_group_service", create_gene_group_service, Warm.NONE,
@@ -330,6 +341,8 @@ def _register_services():
         "router; this is a decision to revisit, not a property to rely on",
     )
     container.register("gene_disease_data", create_gene_disease_data, Warm.THREAD)
+    # one GCS read where the profile names a file, nothing at all where it does not
+    container.register("gene_constraint_data", create_gene_constraint_data, Warm.THREAD)
     container.register(
         "gene_summary_access", create_gene_summary_access, Warm.NONE,
         "construction touches nothing and there is nothing to prefetch: each request reads "

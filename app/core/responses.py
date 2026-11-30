@@ -65,6 +65,9 @@ COLUMNS_HEADER = "X-Columns"
 # the release a response's rows come from, for a route that serves one file per source.
 # A header for the reason `columns_header` gives: the JSON body is a bare array.
 DATASET_VERSION_HEADER = "X-Dataset-Version"
+# the model whose vectors a similarity was computed from (`<model id>@<revision>`), beside
+# the release in X-Dataset-Version: a cut-off calibrated on one model does not carry to another
+EMBEDDING_MODEL_HEADER = "X-Embedding-Model"
 
 
 def columns_header(columns: list[str]) -> dict[str, str]:

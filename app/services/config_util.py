@@ -22,6 +22,8 @@ from app.config.gene_based_results import (
     gene_based_data_files,
     resource_to_gene_based_data_file_ids,
 )
+from app.config.gene_constraint import DATASET_ID as _gene_constraint_dataset_id
+from app.config.gene_constraint import file as _gene_constraint_file
 from app.config.gene_disease import gene_disease as _gene_disease_config
 from app.config.mpra import (
     mpra_data as _mpra_data,  # noqa: F401 - imported to fail fast if the profile config is missing
@@ -30,6 +32,8 @@ from app.config.open_chromatin import (
     open_chromatin_data as _open_chromatin_data,  # noqa: F401 - imported to fail fast if the profile config is missing
 )
 from app.config.summary_stats import data_files as _sumstats_data_files
+from app.config.trait_embeddings import DATASET_ID as _trait_embeddings_dataset_id
+from app.config.trait_embeddings import release_pointer as _trait_embeddings_pointer
 from app.config.variant_effect import (
     variant_effect_data as _variant_effect_data,  # noqa: F401 - imported to fail fast if the profile config is missing
 )
@@ -266,5 +270,11 @@ def dataset_products(dataset_id: str) -> dict:
 
     if dataset_id in _gene_disease_dataset_ids:
         products["gene_disease"] = True
+
+    if _gene_constraint_file is not None and dataset_id == _gene_constraint_dataset_id:
+        products["gene_constraint"] = True
+
+    if _trait_embeddings_pointer is not None and dataset_id == _trait_embeddings_dataset_id:
+        products["trait_embeddings"] = True
 
     return products

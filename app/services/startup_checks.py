@@ -17,6 +17,8 @@ The cell-type expression release is checked after those, through its pointer, be
 directory it names is not known statically (`_check_cell_type_expression_release`).
 The protein structure release is checked the same way but only ever warns
 (`_check_protein_structure_release`): it is optional and must never stop the server.
+The trait embedding release is not checked here at all, for the same reason: loading it
+(app.services.trait_embeddings) is the check, and a release it refuses leaves the routes at 503.
 
 Per-phenotype files addressed by `prefix` + <phenotype> + `suffix` are NOT
 enumerable statically (thousands per resource, set unknown), so they are not
@@ -163,6 +165,7 @@ def _collect_mapping_files() -> list[tuple[str, str]]:
     yet) and the phenotype-markdown template (a per-request {resource}/{phenocode} path).
     """
     import app.config.common as config
+    import app.config.gene_constraint as gene_constraint
     import app.config.gene_summary as gene_summary
     from app.config.gene_disease import gene_disease
     from app.config.genes import genes
@@ -182,6 +185,9 @@ def _collect_mapping_files() -> list[tuple[str, str]]:
     for key, cfg in gene_disease.items():
         if isinstance(cfg, dict) and "file" in cfg:
             files.append((f"gene_disease:{key}", cfg["file"]))
+
+    if gene_constraint.file is not None:
+        files.append(("gene_constraint:file", gene_constraint.file))
 
     if gene_summary.prefix is not None:
         files.append(("gene_summary:manifest", gene_summary.prefix + gene_summary.MANIFEST_FILE))

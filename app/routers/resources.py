@@ -12,6 +12,7 @@ import app.config.datasets as datasets_config
 import app.config.exome_results as exome_results_config
 import app.config.expression as expression_config
 import app.config.gene_based_results as gene_based_config
+import app.config.gene_constraint as gene_constraint_config
 import app.config.gene_disease as gene_disease_config
 
 router = APIRouter()
@@ -148,5 +149,8 @@ async def list_resources():
             k for k in gene_disease_config.gene_disease.keys() if k != "output_columns"
         ],
     }
+    # absent, like the route itself, on a deployment whose profile names no constraint file
+    if gene_constraint_config.file is not None:
+        resources["gene_constraint"] = [gene_constraint_config.DATASET_ID]
 
     return JSONResponse(content=resources)

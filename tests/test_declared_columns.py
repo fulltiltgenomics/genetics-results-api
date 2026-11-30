@@ -165,6 +165,49 @@ def test_an_empty_gene_disease_result_advertises_its_columns_on_the_404():
     )
 
 
+# --------------------------------------------------------------- gene_constraint
+
+
+def test_gene_constraint_declares_the_columns_its_loader_selects(monkeypatch):
+    """`GeneConstraintData.get` ends with `.select(output_columns)`, the declared list."""
+    import app.config.gene_constraint as config
+    from app.services.gene_constraint_data import GeneConstraintData
+
+    # no file: the empty table has the same columns and the test stays offline
+    monkeypatch.setattr(config, "file", None)
+    data = GeneConstraintData()
+    assert data.get("PCSK9").columns == config.output_columns
+    assert verified_columns_header(
+        config.output_columns, [dict.fromkeys(config.output_columns)]
+    ) == {COLUMNS_HEADER: ",".join(config.output_columns)}
+
+
+def test_an_empty_gene_constraint_result_advertises_its_columns_on_the_404():
+    from fastapi import HTTPException
+
+    import app.config.gene_constraint as config
+    from app.routers.gene_constraint import get_gene_constraint
+
+    class _Empty:
+        def get(self, gene):
+            return pl.DataFrame({c: [] for c in config.output_columns})
+
+    class _Url:
+        url = "http://t/api/v1/gene_constraint/NOSUCHGENE"
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            get_gene_constraint(
+                request=_Url(),
+                gene="NOSUCHGENE",
+                format="json",
+                gene_constraint_data=_Empty(),
+            )
+        )
+    assert exc.value.status_code == 404
+    assert exc.value.headers[COLUMNS_HEADER] == ",".join(config.output_columns)
+
+
 # --------------------------------------------------------------- search
 
 

@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from app.services.data_access_open_chromatin import DataAccessOpenChromatin
     from app.services.data_access_protein_structure import ProteinStructureData
     from app.services.data_access_variant_effect import DataAccessVariantEffect
+    from app.services.gene_constraint_data import GeneConstraintData
     from app.services.gene_disease_data import GeneDiseaseData
     from app.services.gene_group_service import GeneGroupService
     from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
     from app.services.rsid_db import RsidDB
     from app.services.search_service import SearchIndex
     from app.services.sumstats_data_access import SumstatsDataAccess
+    from app.services.trait_embeddings import TraitEmbeddingAccess
     from app.services.variant_annotation_service import VariantAnnotationService
     from app.services.variant_set_service import VariantSetService
 
@@ -241,6 +243,11 @@ def get_protein_structure() -> "ProteinStructureData":
     return container.get("protein_structure")
 
 
+def get_trait_embeddings() -> "TraitEmbeddingAccess":
+    """Get TraitEmbeddingAccess service instance."""
+    return container.get("trait_embeddings")
+
+
 def get_gene_name_mapping() -> "GeneNameAndPositionMapping":
     """Get GeneNameAndPositionMapping service instance."""
     return container.get("gene_name_mapping")
@@ -254,6 +261,11 @@ def get_gene_group_service() -> "GeneGroupService":
 def get_gene_disease_data() -> "GeneDiseaseData":
     """Get GeneDiseaseData service instance."""
     return container.get("gene_disease_data")
+
+
+def get_gene_constraint_data() -> "GeneConstraintData":
+    """Get GeneConstraintData service instance."""
+    return container.get("gene_constraint_data")
 
 
 def get_gene_summary_access() -> "GeneSummaryAccess":

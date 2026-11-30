@@ -67,7 +67,7 @@ async def list_datasets(
     ),
     data_type: str | None = Query(
         default=None,
-        description="Optional: filter to datasets of a specific data type (e.g. gwas, expression, gene_disease)",
+        description="Optional: filter to datasets of a specific data type (e.g. gwas, expression, gene_disease, gene_constraint)",
         examples=["gwas"],
     ),
     include_stats: bool = Query(
