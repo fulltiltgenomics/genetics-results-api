@@ -37,6 +37,10 @@ open_chromatin_header_schema = {
     "target_gene": str,
     "target_gene_id": str,
     "version": str,
+    # readable name of cell_type and the tissue sampled, where the munge's label table has
+    # a row for it; NA otherwise
+    "cell_type_name": str,
+    "cell_type_context": str,
 }
 
 _profile = load_profile_module("open_chromatin")

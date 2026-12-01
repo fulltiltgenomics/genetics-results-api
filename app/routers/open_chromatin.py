@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _OPEN_CHROMATIN_TSV_EXAMPLE = (
-    "resource\tchrom\tstart\tend\tpeak_id\tdataset\tcell_type\ttissue\tlife_stage\tcondition\tassay\tscore\tscore_type\tn_cells\tcell_ontology_id\tuberon_id\ttarget_gene\ttarget_gene_id\tversion\n"
-    "catlas\t1\t1000000\t1000500\t1-1000000-1000500\tcatlas_open_chromatin\tastrocyte\tbrain\tadult\tunknown\tsnATAC\t0.87\tsignal\t1234\tCL:0000127\tUBERON:0000955\tNA\tNA\t2021\n..."
+    "resource\tchrom\tstart\tend\tpeak_id\tdataset\tcell_type\ttissue\tlife_stage\tcondition\tassay\tscore\tscore_type\tn_cells\tcell_ontology_id\tuberon_id\ttarget_gene\ttarget_gene_id\tversion\tcell_type_name\tcell_type_context\n"
+    "catlas\t1\t1000000\t1000500\t1-1000000-1000500\tcatlas_open_chromatin\tastrocyte\tbrain\tadult\tunknown\tsnATAC\t0.87\tsignal\t1234\tCL:0000127\tUBERON:0000955\tNA\tNA\t2021\tNA\tNA\n..."
 )
 
 

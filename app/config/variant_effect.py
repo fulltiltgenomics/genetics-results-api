@@ -44,6 +44,10 @@ variant_effect_header_schema = {
     "quantile_rank": float,
     "is_significant": bool,
     "version": str,
+    # readable name of cell_type and the tissue sampled, where the munge's label table has
+    # a row for it; NA otherwise, and on every pan-context FLARE row
+    "cell_type_name": str,
+    "cell_type_context": str,
 }
 
 _profile = load_profile_module("variant_effect")

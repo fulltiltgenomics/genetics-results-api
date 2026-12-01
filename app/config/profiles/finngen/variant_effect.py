@@ -13,13 +13,13 @@ variant_effect_data = [
         "resource": "marderstein",
         "dataset_id": "marderstein_chrombpnet",
         "version": "2026",
-        "file": "gs://finngen-commons/results_api_data/variant_effect/marderstein/marderstein_chrombpnet.tsv.gz",
+        "file": "gs://finngen-commons/results_api_data/variant_effect/marderstein/v2/marderstein_chrombpnet.tsv.gz",
     },
     {
         "data_source": "gcloud",
         "resource": "marderstein",
         "dataset_id": "marderstein_flare",
         "version": "2026",
-        "file": "gs://finngen-commons/results_api_data/variant_effect/marderstein/marderstein_flare.tsv.gz",
+        "file": "gs://finngen-commons/results_api_data/variant_effect/marderstein/v2/marderstein_flare.tsv.gz",
     },
 ]
