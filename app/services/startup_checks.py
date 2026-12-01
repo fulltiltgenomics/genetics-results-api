@@ -98,6 +98,8 @@ def _collect_tabix_files() -> list[TabixCheck]:
         cfg = df.get("gene_based", {})
         if "file" in cfg:
             unchecked.append((f"gene_based:{df['id']}", cfg["file"]))
+        if "unfiltered_file" in cfg:
+            unchecked.append((f"gene_based:{df['id']}:unfiltered", cfg["unfiltered_file"]))
         # a registry-listed code is served as prefix+code+suffix, so each one must be a
         # file; a code spelled differently from its file is unreachable with no error
         entry = get_dataset(df["dataset_id"]) or {}

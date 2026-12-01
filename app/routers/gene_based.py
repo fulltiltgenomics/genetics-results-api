@@ -94,9 +94,13 @@ async def _run_tabix(data_file: dict, gene_coords: list[dict], file_path: str | 
 
 
 async def _merge_results(
-    data_files: list[dict], results: list[bytes]
+    data_files: list[dict], results: list[bytes], min_mlog10p: float | None = None
 ) -> AsyncGenerator[bytes, None]:
     """Merge tabix results from multiple data files, emitting header once.
+
+    With `min_mlog10p`, rows whose `mlog10p_burden` is below it are left out. The column is
+    found by name in each result's own header, so a file that lacks it fails the request
+    instead of being filtered on whatever sits in that position.
 
     The burden files carry no resource column, and a merged result across datasets is
     unusable without one: `gene_burden_results_v` in BigQuery exposes `resource` and its
@@ -110,13 +114,18 @@ async def _merge_results(
             continue
         resource = data_file["resource"].encode()
         lines = result.split(b"\n")
+        mlog10p_idx = None
         for line in lines:
             if not line:
                 continue
             if line.startswith(b"#"):
+                if min_mlog10p:
+                    mlog10p_idx = line[1:].split(b"\t").index(b"mlog10p_burden")
                 if not header_emitted:
                     yield line[1:] + b"\tresource\n"
                     header_emitted = True
+                continue
+            if min_mlog10p and float(line.split(b"\t")[mlog10p_idx]) < min_mlog10p:
                 continue
             yield line + b"\t" + resource + b"\n"
 
@@ -154,9 +163,20 @@ async def gene_based(
         default=None,
         description=(
             "Comma-separated trait_original values. Without it the combined per-dataset "
-            "files are queried, where genebass carries only its mlog10p_burden > 4 hits. "
+            "files are queried, where genebass and brava carry only their "
+            "mlog10p_burden > 4 hits unless min_mlog10p is given. "
             "With it the unfiltered per-trait files are queried instead, so a gene with "
             "no significant result in a named trait still comes back."
+        ),
+    ),
+    min_mlog10p: float | None = Query(
+        default=None,
+        ge=0,
+        description=(
+            "Return the rows with mlog10p_burden at or above this value, read from the "
+            "unfiltered files of every dataset; 0 returns everything a gene has, which "
+            "for genebass is about 17,000 rows per gene. Without it genebass and brava "
+            "return only their mlog10p_burden > 4 hits and the other datasets every row."
         ),
     ),
     format: Literal["tsv", "json"] = Query(
@@ -210,7 +230,10 @@ async def gene_based(
         if not gene_coords:
             continue
         if not trait_list:
-            tasks.append(_run_tabix(data_file, gene_coords))
+            # a threshold is a question about all of a gene's rows, so it is answered from
+            # the unfiltered combined file where a dataset's default one holds only hits
+            unfiltered = data_file["gene_based"].get("unfiltered_file") if min_mlog10p is not None else None
+            tasks.append(_run_tabix(data_file, gene_coords, unfiltered))
             task_data_files.append(data_file)
             continue
         # one file per requested trait, from whichever resource actually has it.
@@ -254,7 +277,7 @@ async def gene_based(
     # schema does not, so the JSON path validates against the schema plus that one column
     return await range_response(
         str(request.url),
-        _merge_results(task_data_files, results),
+        _merge_results(task_data_files, results, min_mlog10p),
         {**gene_based_header_schema, "resource": str},
         format,
         start_time,
@@ -307,8 +330,8 @@ async def gene_based_results_by_phenotype(
     """
     Get every gene burden test result for one phenotype or study.
 
-    Unlike /gene_based/{gene}, which returns the significant hits across all
-    traits of a resource, this returns the trait's results for every gene and
+    Unlike /gene_based/{gene}, which by default returns only the significant hits
+    of genebass and brava, this returns the trait's results for every gene and
     annotation without a p-value cutoff.
     """
     start_time = time.time()

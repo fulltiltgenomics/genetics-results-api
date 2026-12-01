@@ -318,3 +318,55 @@ class TestGeneBasedTraitFilter:
         )
 
         assert response.status_code == 422
+
+
+class TestGeneBasedMinMlog10p:
+    """Test the min_mlog10p= threshold on /api/v1/gene_based/{gene}."""
+
+    @staticmethod
+    def _rows(server_url, **params):
+        response = requests.get(f"{server_url}/api/v1/gene_based/PCSK9", params=params, timeout=120)
+        assert response.status_code == 200
+        lines = [l for l in response.text.strip().split("\n") if l]
+        header = lines[0].split("\t")
+        return [dict(zip(header, l.split("\t"))) for l in lines[1:]]
+
+    def test_default_is_the_hits_only_for_genebass_and_brava(self, server_url):
+        """Without the parameter the two big datasets answer from their hits files."""
+        rows = self._rows(server_url)
+
+        big = [r for r in rows if r["resource"] in ("genebass", "brava")]
+        assert big, "Expected PCSK9 burden hits in genebass or brava"
+        assert all(float(r["mlog10p_burden"]) > 4 for r in big)
+
+    def test_zero_returns_the_sub_threshold_rows(self, server_url):
+        """The point of the parameter: everything a gene has, from the unfiltered files."""
+        from app.config.gene_based_results import gene_based_data_files
+
+        unfiltered = {
+            df["resource"] for df in gene_based_data_files if "unfiltered_file" in df["gene_based"]
+        }
+        if not unfiltered:
+            pytest.skip("this profile configures no unfiltered gene burden file")
+
+        rows = self._rows(server_url, min_mlog10p=0)
+
+        for resource in unfiltered:
+            mine = [r for r in rows if r["resource"] == resource]
+            assert any(float(r["mlog10p_burden"]) <= 4 for r in mine), f"no sub-threshold {resource} row"
+            # one row per (trait, annotation): a gene's rows are not repeated across files
+            keys = [(r["trait_original"], r["annotation"]) for r in mine]
+            assert len(keys) == len(set(keys))
+
+    def test_threshold_applies_to_every_dataset(self, server_url):
+        rows = self._rows(server_url, min_mlog10p=4.5)
+
+        assert rows, "Expected PCSK9 rows above 4.5"
+        assert all(float(r["mlog10p_burden"]) >= 4.5 for r in rows)
+
+    def test_negative_threshold_is_rejected(self, server_url):
+        response = requests.get(
+            f"{server_url}/api/v1/gene_based/PCSK9", params={"min_mlog10p": -1}, timeout=30
+        )
+
+        assert response.status_code == 422

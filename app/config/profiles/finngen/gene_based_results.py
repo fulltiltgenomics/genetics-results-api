@@ -2,9 +2,13 @@
 
 `file` is the gene-locus-indexed file that /gene_based/{gene} queries across all
 traits of the dataset. For genebass and brava that file holds the mlog10p_burden > 4
-hits only — genebass's unfiltered results are 343M rows, too many to sort into one
-tabixed file. `prefix`/`suffix` point at the per-trait copies, which are unfiltered for
-every dataset and back /gene_based_results_by_phenotype.
+hits only, so the default answer for a gene stays tens of rows rather than the ~17,000
+genebass has for it. `prefix`/`suffix` point at the per-trait copies, which are unfiltered for
+every dataset and back /gene_based_results_by_phenotype. `unfiltered_file`, where an
+entry has one, is the same gene-locus index over every row of the dataset and is what
+/gene_based/{gene} reads when the caller passes min_mlog10p; no entry here has one until
+the files are copied to this bucket, so min_mlog10p filters the hits file for genebass
+and brava in this profile.
 """
 
 gene_based_data_files = [
