@@ -4,11 +4,10 @@
 traits of the dataset. For genebass and brava that file holds the mlog10p_burden > 4
 hits only, so the default answer for a gene stays tens of rows rather than the ~17,000
 genebass has for it. `prefix`/`suffix` point at the per-trait copies, which are unfiltered for
-every dataset and back /gene_based_results_by_phenotype. `unfiltered_file`, where an
-entry has one, is the same gene-locus index over every row of the dataset and is what
-/gene_based/{gene} reads when the caller passes min_mlog10p; no entry here has one until
-the files are copied to this bucket, so min_mlog10p filters the hits file for genebass
-and brava in this profile.
+every dataset and back /gene_based_results_by_phenotype. `unfiltered_file` is the same
+gene-locus index over every row of such a dataset; /gene_based/{gene} reads it instead of
+`file` when the caller passes min_mlog10p. A dataset whose `file` is already unfiltered
+has no use for the key.
 """
 
 gene_based_data_files = [
@@ -21,6 +20,7 @@ gene_based_data_files = [
         "gencode_version": 35,
         "gene_based": {
             "file": "gs://finngen-commons/results_api_data/exome_results/genebass/gene_burden_results.mlog10p_gt4.tsv.gz",
+            "unfiltered_file": "gs://finngen-commons/results_api_data/exome_results/genebass/gene_burden_results.unfiltered.tsv.gz",
             "prefix": "gs://finngen-commons/results_api_data/exome_results/genebass/gene_burden_per_trait/",
             "suffix": ".tsv.gz",
         },
@@ -111,7 +111,11 @@ gene_based_data_files = [
         "example_pheno_or_study": "AFib",
         "gencode_version": 39,
         "gene_based": {
-            "file": "gs://finngen-commons/results_api_data/exome_results/brava/BRaVa_gene_results.mlog10p_gt4.tsv.gz",
+            # the hits of every trait, ancestry strata included. BRaVa_gene_results.mlog10p_gt4.tsv.gz
+            # beside it holds the cross-ancestry metas only; the name differs because a file
+            # replaced under its old name is read with the index a running server has cached
+            "file": "gs://finngen-commons/results_api_data/exome_results/brava/BRaVa_gene_results.mlog10p_gt4.all_traits.tsv.gz",
+            "unfiltered_file": "gs://finngen-commons/results_api_data/exome_results/brava/BRaVa_gene_results.tsv.gz",
             "prefix": "gs://finngen-commons/results_api_data/exome_results/brava/gene_burden_per_trait/",
             "suffix": ".tsv.gz",
         },
