@@ -223,6 +223,20 @@ class _MultiMemberGunzip:
         return b"".join(out)
 
 
+def tbi_cache_dir(gs_path: str) -> str:
+    """The directory to run tabix in for a GCS file, which is where htslib keeps its .tbi.
+
+    htslib names the downloaded index by the file's basename alone, so files with the same
+    basename in different GCS directories (BRaVa's and the IBD exome's per-trait IBD.tsv.gz)
+    would read each other's index in a shared directory; each GCS directory gets its own.
+    """
+    dir_path = gs_path.rsplit("/", 1)[0]
+    dir_hash = hashlib.md5(dir_path.encode()).hexdigest()[:12]
+    cache_dir = os.path.join(GCloudTabixBase.TBI_CACHE_ROOT, dir_hash)
+    os.makedirs(cache_dir, exist_ok=True)
+    return cache_dir
+
+
 class GCloudTabixBase:
     """
     Base class with all common GCloud Storage + tabix functionality.
@@ -298,16 +312,7 @@ class GCloudTabixBase:
     TBI_CACHE_MAX_BYTES = 10 * 1024 * 1024 * 1024  # 10GB
 
     def _get_tbi_cache_dir(self, gs_path: str) -> str:
-        """Get a unique cache directory for a GCS file's .tbi index.
-
-        Uses a hash of the GCS directory path so files with the same basename
-        but different GCS paths don't collide.
-        """
-        dir_path = gs_path.rsplit("/", 1)[0]
-        dir_hash = hashlib.md5(dir_path.encode()).hexdigest()[:12]
-        cache_dir = os.path.join(self.TBI_CACHE_ROOT, dir_hash)
-        os.makedirs(cache_dir, exist_ok=True)
-        return cache_dir
+        return tbi_cache_dir(gs_path)
 
     @staticmethod
     def _do_tbi_cleanup():

@@ -21,6 +21,7 @@ from app.core.responses import (
 )
 from app.dependencies import ensure_gcs_token, get_data_access, get_gene_name_mapping
 from app.services.data_access import DataAccess
+from app.services.gcloud_tabix_base import tbi_cache_dir
 from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
 
 logger = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ async def _run_tabix(data_file: dict, gene_coords: list[dict], file_path: str | 
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
-        cwd="/tmp/tbi_cache",
+        cwd=tbi_cache_dir(file_path),
     )
     stdout, stderr = await process.communicate(regions.encode())
     if process.returncode != 0:
