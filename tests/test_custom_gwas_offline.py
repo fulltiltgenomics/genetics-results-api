@@ -170,6 +170,15 @@ class TestHarmonizer:
         assert dated.date == "2026-06-01"
         assert undated.date == "NA"
 
+    def test_per_run_product_flags_are_served_and_other_rows_keep_their_shape(self):
+        mapped, bare = self._harmonize([
+            {"phenocode": "A", "phenostring": "A", "pheno_coding": "binary",
+             "has_credible_sets": True, "has_hla": False},
+            {"phenocode": "B", "phenostring": "B", "pheno_coding": "binary"},
+        ])
+        assert (mapped.to_dict()["has_credible_sets"], mapped.to_dict()["has_hla"]) == (True, False)
+        assert "has_credible_sets" not in bare.to_dict() and "has_hla" not in bare.to_dict()
+
 
 MEMBERS = "\n".join([
     "trait\tregion\tv\tcs\tcs_specific_prob\tchromosome\tposition\tallele1\tallele2\tmaf\tbeta\tp\tse\tmost_severe\tgene_most_severe",
@@ -283,6 +292,25 @@ class TestOnRequestSearchGating:
         hits = idx.search("AIH", limit=10, types=["phenotypes"], resources=["finngen_custom_r14"])
         assert {(h["resource"], h["code"]) for h in hits} == {
             ("finngen_custom_r14", "AIH"), ("finngen_custom_r14", "AIH_prev")}
+
+    def test_a_run_that_was_not_finemapped_is_not_flagged_as_having_credible_sets(self, monkeypatch):
+        from app.services import search_service as ss
+
+        pairs = {("finngen", "gwas"), ("finngen_custom_r14", "gwas")}
+        monkeypatch.setattr(ss, "_CREDIBLE_SETS_PAIRS", pairs)
+        idx = self._index(monkeypatch)
+        by_code = {(p["resource"], p["code"]): p for p in idx.phenotypes}
+        # no per-phenotype answer: the (resource, data_type) pair decides, as before
+        assert by_code[("finngen", "AIH")]["has_credible_sets"] is True
+        assert by_code[("finngen_custom_r14", "AIH")]["has_credible_sets"] is True
+
+        rows = idx._data_access.get_harmonized_metadata("finngen_custom_r14")
+        rows[0]["has_credible_sets"] = True
+        rows[1]["has_credible_sets"] = False
+        idx.reload_phenotypes()
+        by_code = {(p["resource"], p["code"]): p for p in idx.phenotypes}
+        assert by_code[("finngen_custom_r14", "AIH")]["has_credible_sets"] is True
+        assert by_code[("finngen_custom_r14", "AIH_prev")]["has_credible_sets"] is False
 
     def test_reload_keeps_the_split(self, monkeypatch):
         idx = self._index(monkeypatch)

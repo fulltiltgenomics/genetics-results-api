@@ -124,6 +124,10 @@ async def resource_metadata(
     A multi-cohort meta-analysis adds contributing_cohorts, cohort_families and
     n_by_cohort; in TSV the lists are `;`-joined, n_by_cohort is compact JSON, and rows
     without them read NA.
+
+    A custom GWAS resource adds has_credible_sets and has_hla, which are per run: a run
+    that was not fine-mapped or not HLA-tested is false there even though the resource
+    serves those products for its other runs.
     """
     from app.services.config_util import get_resources, get_resources_with_metadata
 

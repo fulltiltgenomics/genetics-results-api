@@ -199,7 +199,10 @@ class SearchIndex:
                             "n_cases": n_cases,
                             "n_controls": n_controls,
                             "has_summary_stats": (resource, data_type) in _SUMSTATS_PAIRS,
-                            "has_credible_sets": (resource, data_type) in _CREDIBLE_SETS_PAIRS,
+                            # the pair says the resource serves credible sets at all; a
+                            # resource that knows per phenotype can still say this one has none
+                            "has_credible_sets": (resource, data_type) in _CREDIBLE_SETS_PAIRS
+                            and item_dict.get("has_credible_sets") is not False,
                             # store normalized search strings
                             "search_strings": [
                                 code.lower(),

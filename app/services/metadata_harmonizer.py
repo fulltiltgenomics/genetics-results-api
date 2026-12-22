@@ -31,6 +31,10 @@ class HarmonizedMetadata:
     contributing_cohorts: list[str] | None = None
     cohort_families: list[str] | None = None
     n_by_cohort: dict[str, Any] | None = None
+    # set only where a resource's products exist per phenotype rather than per
+    # (resource, data_type): a custom GWAS run was fine-mapped or HLA-tested, or it was not
+    has_credible_sets: bool | None = None
+    has_hla: bool | None = None
 
     def to_dict(self):
         """Convert to dictionary."""
@@ -41,7 +45,13 @@ class HarmonizedMetadata:
         return d
 
 
-_OPTIONAL_FIELDS = ("contributing_cohorts", "cohort_families", "n_by_cohort")
+_OPTIONAL_FIELDS = (
+    "contributing_cohorts",
+    "cohort_families",
+    "n_by_cohort",
+    "has_credible_sets",
+    "has_hla",
+)
 
 
 class MetadataHarmonizer:
@@ -426,6 +436,8 @@ class MetadataHarmonizer:
                     date=item.get("date") or pub_date,
                     resource=resource,
                     version=version,
+                    has_credible_sets=item.get("has_credible_sets"),
+                    has_hla=item.get("has_hla"),
                 )
             )
         return harmonized
