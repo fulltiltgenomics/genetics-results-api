@@ -29,7 +29,7 @@ app/
 │   ├── limits.py       # per-credential response caps (16 MiB for a sandbox execution)
 │   ├── logging_config.py
 │   ├── query_params.py # rejection of undeclared query parameters
-│   ├── range_endpoints.py  # handler bodies shared by the mpra, variant_effect and open_chromatin routers
+│   ├── range_endpoints.py  # handler bodies shared by the range-read routers (mpra, variant_effect, open_chromatin, chromatin_peaks) and request parsing shared across routers
 │   ├── responses.py    # response formatting
 │   ├── sandbox_budget.py  # per-execution (`jti`) byte/request/concurrency limits, the pod-wide bound and its fairness reserve, the tracked-execution bound, the request deadline's value
 │   ├── sandbox_token.py   # validation of chat-backend's per-execution HS256 tokens
@@ -93,8 +93,8 @@ no schema whatsoever — a consumer building a dataframe from it cannot tell "no
 from "no such column", and the genetics SDK raised `ColumnNotFoundError` on an ordinary
 no-hit query (`genetics-results-suite-6uk`). `range_response`'s JSON branch therefore sets an
 **`X-Columns` response header** holding the served file's own header line, comma-separated.
-One change in `app/core/responses.py` covers every JSON range endpoint — all 25 call sites
-across the 13 routers that use `range_response`.
+One change in `app/core/responses.py` covers every JSON range endpoint — every router that
+calls `range_response`, directly or through `RangeEndpoints`.
 
 **`X-Dataset-Version`** rides the same way on `/variant_annotation/{source}`, GET and POST,
 TSV and JSON: the `version` of that source in the profile's `variant_annotation_sources`.

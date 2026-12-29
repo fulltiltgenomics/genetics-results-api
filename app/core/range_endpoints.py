@@ -1,4 +1,5 @@
-"""Request handling shared by the routers that range-read per-resource tabix files.
+"""Request handling shared by the routers that range-read per-resource tabix files,
+and the path and body parsing several routers have in common.
 
 The route declarations stay in each router, because their paths, parameters and
 descriptions are that router's OpenAPI surface; what a handler does once called is here.
@@ -11,9 +12,13 @@ from typing import Literal
 from fastapi import HTTPException, Request, Response
 
 import app.config.common as config_common
-from app.core.exceptions import NotFoundException
+from app.core.exceptions import (
+    GeneNotFoundException,
+    NotFoundException,
+    ParseException,
+)
 from app.core.responses import range_response
-from app.core.variant import var_re
+from app.core.variant import Variant, var_re
 
 
 def parse_chrom_pos(variant: str) -> tuple[str, int, list[str]]:
@@ -29,6 +34,62 @@ def parse_chrom_pos(variant: str) -> tuple[str, int, list[str]]:
     except ValueError:
         raise HTTPException(status_code=422, detail="position must be an integer")
     return parts[0], pos, parts
+
+
+def parse_variant_lines(text: str) -> list[Variant]:
+    """Parse a request body of newline-separated variants; 422 if empty or any is malformed."""
+    variant_strings = [v.strip() for v in text.strip().split("\n") if v.strip()]
+    if not variant_strings:
+        raise HTTPException(status_code=422, detail="No variants provided")
+
+    variants = []
+    for vs in variant_strings:
+        try:
+            variants.append(Variant(vs))
+        except ParseException as e:
+            raise HTTPException(status_code=422, detail=f"Invalid variant '{vs}': {e}")
+    return variants
+
+
+def resolve_gene_coords(
+    gene: str, gene_name_and_position_mapping, logger: logging.Logger
+) -> dict[str, list]:
+    """Coordinates of a comma-separated gene list, pooled per GENCODE version.
+
+    422 when the list names no gene, 404 for the first gene that is not known. `logger`
+    is the calling router's, for the reason `RangeEndpoints` takes one.
+    """
+    genes = [g.strip() for g in gene.split(",") if g.strip()]
+    if not genes:
+        raise HTTPException(status_code=422, detail="No valid gene names provided")
+
+    all_coords: dict[str, list] = {}
+    for g in genes:
+        try:
+            coords = gene_name_and_position_mapping.get_coordinates_by_gene_name(g)
+            logger.debug(f"Coordinates for gene {g}: {coords}")
+            for version in coords.keys():
+                if version not in all_coords:
+                    all_coords[version] = []
+                all_coords[version].extend(coords[version])
+        except GeneNotFoundException as e:
+            raise HTTPException(status_code=404, detail=str(e))
+    return all_coords
+
+
+def widen_gene_coords(all_coords: dict[str, list], window: int) -> dict[str, list]:
+    """The same loci with `window` base pairs added on each side, as bare chrom/start/end."""
+    return {
+        version: [
+            {
+                "chrom": pos["chrom"],
+                "gene_start": pos["gene_start"] - window,
+                "gene_end": pos["gene_end"] + window,
+            }
+            for pos in positions
+        ]
+        for version, positions in all_coords.items()
+    }
 
 
 class RangeEndpoints:

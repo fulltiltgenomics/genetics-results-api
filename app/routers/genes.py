@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.core.exceptions import (
     ParseException,
 )
+from app.core.range_endpoints import parse_variant_lines
 from app.core.responses import verified_columns_header
 from app.core.variant import Variant
 from app.dependencies import get_gene_name_mapping
@@ -37,6 +38,21 @@ def _tsv_value(value: Any) -> str:
     if isinstance(value, list):
         return ",".join("NA" if v is None else str(v) for v in value)
     return str(value)
+
+
+_NEAREST_GENE_JSON_PROPERTIES = {
+    "gene_name": {"type": "string"},
+    "chrom": {"type": "integer"},
+    "gene_start": {"type": "integer"},
+    "gene_end": {"type": "integer"},
+    "gene_strand": {"type": "string"},
+    "gene_type": {"type": "string"},
+    "distance": {"type": "integer"},
+    "hgnc_symbol": {"type": "string"},
+    "hgnc_name": {"type": "string"},
+    "hgnc_alias_symbol": {"type": ["string", "null"]},
+    "hgnc_prev_symbol": {"type": ["string", "null"]},
+}
 
 
 @router.get(
@@ -181,19 +197,7 @@ async def genes_in_region(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "gene_name": {"type": "string"},
-                                "chrom": {"type": "integer"},
-                                "gene_start": {"type": "integer"},
-                                "gene_end": {"type": "integer"},
-                                "gene_strand": {"type": "string"},
-                                "gene_type": {"type": "string"},
-                                "distance": {"type": "integer"},
-                                "hgnc_symbol": {"type": "string"},
-                                "hgnc_name": {"type": "string"},
-                                "hgnc_alias_symbol": {"type": ["string", "null"]},
-                                "hgnc_prev_symbol": {"type": ["string", "null"]},
-                            },
+                            "properties": _NEAREST_GENE_JSON_PROPERTIES,
                         },
                     },
                     "example": [
@@ -315,17 +319,7 @@ class NearestGenesRequest(BaseModel):
                         "items": {
                             "type": "object",
                             "properties": {
-                                "gene_name": {"type": "string"},
-                                "chrom": {"type": "integer"},
-                                "gene_start": {"type": "integer"},
-                                "gene_end": {"type": "integer"},
-                                "gene_strand": {"type": "string"},
-                                "gene_type": {"type": "string"},
-                                "distance": {"type": "integer"},
-                                "hgnc_symbol": {"type": "string"},
-                                "hgnc_name": {"type": "string"},
-                                "hgnc_alias_symbol": {"type": ["string", "null"]},
-                                "hgnc_prev_symbol": {"type": ["string", "null"]},
+                                **_NEAREST_GENE_JSON_PROPERTIES,
                                 "variant": {"type": "string"},
                             },
                         },
@@ -385,16 +379,7 @@ async def nearest_genes_post(
     Get nearest genes to multiple variants.
     Accepts a newline-separated list of variants in the request body.
     """
-    variant_strings = [v.strip() for v in body.variants.strip().split("\n") if v.strip()]
-    if not variant_strings:
-        raise HTTPException(status_code=422, detail="No variants provided")
-
-    variants = []
-    for vs in variant_strings:
-        try:
-            variants.append(Variant(vs))
-        except ParseException as e:
-            raise HTTPException(status_code=422, detail=f"Invalid variant '{vs}': {e}")
+    variants = parse_variant_lines(body.variants)
 
     all_genes = []
     for var in variants:

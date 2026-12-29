@@ -160,9 +160,9 @@ max_gene_window = 3e6  # 3Mb
 max_query_variants = 2000
 
 # The suite's shared definition of a coding variant, matched against `most_severe`. The other
-# four copies are genetics-mcp-server's sdk/plots.py `_CODING_CONSEQUENCES` and the chat
-# prompt's Terminology block, and genetics-results-browser's src/utils/coding.ts and
-# bff/coding.ts; changing one means changing all five.
+# copies are genetics-mcp-server's sdk/plots.py `_CODING_CONSEQUENCES` and the chat prompt's
+# Terminology block, and genetics-results-browser's src/utils/coding.ts; changing one means
+# changing them all.
 #
 # Terms whose SO name carries no `_variant` suffix are written without one — `transcript_ablation`
 # is the value the annotation actually holds, so a suffixed spelling matches nothing.

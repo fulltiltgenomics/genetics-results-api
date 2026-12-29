@@ -110,6 +110,28 @@ class DataAccessObjectChromatinPeaks(BaseDataAccessObject):
         return parse_peak_id(peak_id, _PEAK_ID, "chr1-817095-817594")
 
 
+async def _merge_line_iterators(
+    line_iterators: list,
+    file_header: list[bytes],
+    coordinates_lookup: dict[str, tuple[int, int, int]] | None,
+    out_chunk_size: int,
+) -> AsyncGenerator[bytes, None]:
+    """Merge per-resource row iterators into one sorted, chunked TSV stream.
+
+    The header is the first file's with resource and version prepended, plus the gene
+    coordinate columns when the rows were annotated with them.
+    """
+    header_with_resources = [b"resource", b"version"] + file_header
+    if coordinates_lookup is not None:
+        header_with_resources += [b"gene_chrom", b"gene_start", b"gene_end"]
+    sort_key_fn = create_sort_key(header_with_resources, SORT_CONFIG_CHROMATIN_PEAKS)
+    merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
+
+    header_line = b"\t".join(header_with_resources) + b"\n"
+
+    return chunk_iterator(merged_iterator, header_line, out_chunk_size)
+
+
 class DataAccessFactoryChromatinPeaks(ConfigListFactory):
     """Factory for creating per-resource data access objects based on configuration."""
 
@@ -160,17 +182,9 @@ class DataAccessChromatinPeaks(ConfigListDataAccess[DataAccessObjectChromatinPea
             for access in accesses
         ]
 
-        header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
-        if coordinates_lookup is not None:
-            header_with_resources += [b"gene_chrom", b"gene_start", b"gene_end"]
-        sort_key_fn = create_sort_key(
-            header_with_resources, SORT_CONFIG_CHROMATIN_PEAKS
+        return await _merge_line_iterators(
+            line_iterators, accesses[0].get_header(), coordinates_lookup, out_chunk_size
         )
-        merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
-
-        header_line = b"\t".join(header_with_resources) + b"\n"
-
-        return chunk_iterator(merged_iterator, header_line, out_chunk_size)
 
     async def stream_by_gene(
         self,
@@ -226,14 +240,6 @@ class DataAccessChromatinPeaks(ConfigListDataAccess[DataAccessObjectChromatinPea
             for access in accesses
         ]
 
-        header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
-        if coordinates_lookup is not None:
-            header_with_resources += [b"gene_chrom", b"gene_start", b"gene_end"]
-        sort_key_fn = create_sort_key(
-            header_with_resources, SORT_CONFIG_CHROMATIN_PEAKS
+        return await _merge_line_iterators(
+            line_iterators, accesses[0].get_header(), coordinates_lookup, out_chunk_size
         )
-        merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
-
-        header_line = b"\t".join(header_with_resources) + b"\n"
-
-        return chunk_iterator(merged_iterator, header_line, out_chunk_size)

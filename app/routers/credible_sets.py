@@ -7,10 +7,11 @@ from pydantic import BaseModel
 
 import app.config.common as config_common
 import app.config.credible_sets as config_credible_sets
-from app.core.exceptions import (
-    GeneNotFoundException,
-    NotFoundException,
-    ParseException,
+from app.core.exceptions import NotFoundException, ParseException
+from app.core.range_endpoints import (
+    parse_variant_lines,
+    resolve_gene_coords,
+    widen_gene_coords,
 )
 from app.core.responses import (
     TimedJSONResponse,
@@ -58,6 +59,62 @@ def _parse_data_types(data_types: str | None) -> set[str] | None:
     return parsed
 
 
+_CS_JSON_PROPERTIES = {
+    "dataset": {"type": "string"},
+    "data_type": {"type": "string"},
+    "trait": {"type": "string"},
+    "trait_original": {"type": "string"},
+    "cell_type": {"type": ["string", "null"]},
+    "chr": {"type": "integer"},
+    "pos": {"type": "integer"},
+    "ref": {"type": "string"},
+    "alt": {"type": "string"},
+    "mlog10p": {"type": "number"},
+    "beta": {"type": "number"},
+    "se": {"type": ["number", "null"]},
+    "pip": {"type": "number"},
+    "cs_id": {"type": "string"},
+    "cs_size": {"type": "integer"},
+    "cs_min_r2": {"type": "number"},
+    "aaf": {"type": "number"},
+    "most_severe": {"type": "string"},
+    "gene_most_severe": {"type": "string"},
+}
+
+_CS_JSON_PROPERTIES_WITH_RESOURCE = {
+    "resource": {"type": "string"},
+    "version": {"type": "string"},
+    **_CS_JSON_PROPERTIES,
+}
+
+_CS_QTL_JSON_PROPERTIES = {
+    **_CS_JSON_PROPERTIES_WITH_RESOURCE,
+    "trait_chr": {"type": "integer"},
+    "trait_start": {"type": "integer"},
+    "trait_end": {"type": "integer"},
+}
+
+
+def _validate_interval(interval: int) -> None:
+    if interval not in (95, 99):
+        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
+    if interval == 99:
+        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+
+
+def _resolve_resources(resources: list[str] | None, request_util: RequestUtil) -> list[str]:
+    """Default to the credible set resources that are not on-request; 404 on an unknown one."""
+    if resources is None:
+        resources = config_util.get_default_resources(data_type="cs")
+    if not request_util.check_resources(resources, data_type="cs"):
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
+            + ", ".join(config_util.get_resources(data_type="cs")),
+        )
+    return resources
+
+
 @router.get(
     "/credible_sets_by_phenotype/{resource}/{phenotype_or_study}",
     summary="Get credible sets for a phenotype or study",
@@ -74,27 +131,7 @@ def _parse_data_types(data_types: str | None) -> set[str] | None:
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                            },
+                            "properties": _CS_JSON_PROPERTIES,
                         },
                     },
                     "example": [
@@ -152,10 +189,7 @@ async def credible_sets_by_phenotype(
     Get credible sets for a phenotype or study.
     """
     start_time = time.time()
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
     if format == "tsv":
         try:
             # TODO find a better way to catch not founds than first checking if the file exists
@@ -219,6 +253,7 @@ async def credible_sets_by_phenotype(
                 "text/tab-separated-values": {"schema": {"type": "string"}},
             },
         },
+        401: {"description": "Not authenticated"},
         404: {"description": "Resource or phenotype not found"},
         422: {"description": "Invalid interval or format parameter"},
         500: {"description": "Internal server error"},
@@ -246,10 +281,7 @@ async def credible_sets_by_phenotype_leads(
     file has one, otherwise the highest pip with ties broken by the highest mlog10p.
     """
     start_time = time.time()
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
     try:
         header, rows = await data_access.lead_variants_phenotype_with_header(
             resource,
@@ -305,27 +337,7 @@ async def credible_sets_by_phenotype_leads(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                            },
+                            "properties": _CS_JSON_PROPERTIES,
                         },
                     },
                     "example": [
@@ -385,10 +397,7 @@ async def credible_sets_by_id(
     Get all variants in a specific credible set by its cs_id.
     """
     start_time = time.time()
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
 
     if not await data_access.check_phenotype_exists(resource, phenotype_or_study, interval):
         raise HTTPException(status_code=404, detail=f"Phenotype not found: {phenotype_or_study}")
@@ -453,29 +462,7 @@ async def credible_sets_by_id(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "resource": {"type": "string"},
-                                "version": {"type": "string"},
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                            },
+                            "properties": _CS_JSON_PROPERTIES_WITH_RESOURCE,
                         },
                     },
                     "example": [
@@ -539,24 +526,14 @@ async def credible_sets_by_region(
     Get credible sets across resources in a region.
     """
     start_time = time.time()
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
 
     try:
         (chr, start, end) = request_util.validate_range(region, format)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    if resources is None:  # use all credible set resources if none given
-        resources = config_util.get_default_resources(data_type="cs")
-    if not request_util.check_resources(resources, data_type="cs"):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
-            + ", ".join(config_util.get_resources(data_type="cs")),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range(
         chr,
@@ -593,29 +570,7 @@ async def credible_sets_by_region(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "resource": {"type": "string"},
-                                "version": {"type": "string"},
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                            },
+                            "properties": _CS_JSON_PROPERTIES_WITH_RESOURCE,
                         },
                     },
                     "example": [
@@ -646,11 +601,11 @@ async def credible_sets_by_region(
                     ],
                 },
             },
-            401: {"description": "Not authenticated"},
-            404: {"description": "Resources not found"},
-            422: {"description": "Invalid variant, interval or format"},
-            500: {"description": "Internal server error"},
         },
+        401: {"description": "Not authenticated"},
+        404: {"description": "Resources not found"},
+        422: {"description": "Invalid variant, interval or format"},
+        500: {"description": "Internal server error"},
     },
 )
 async def credible_sets_by_variant(
@@ -681,24 +636,14 @@ async def credible_sets_by_variant(
     """
     start_time = time.time()
     data_type_filter = _parse_data_types(data_types)
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
 
     try:
         var = Variant(variant)
     except ParseException as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    if resources is None:  # use all credible set resources if none given
-        resources = config_util.get_default_resources(data_type="cs")
-    if not request_util.check_resources(resources, data_type="cs"):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
-            + ", ".join(config_util.get_resources(data_type="cs")),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range(
         var.chr,
@@ -773,30 +718,11 @@ async def credible_sets_by_variant_post(
     Accepts a newline-separated list of variants in the request body.
     """
     start_time = time.time()
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
 
-    variant_strings = [v.strip() for v in body.variants.strip().split("\n") if v.strip()]
-    if not variant_strings:
-        raise HTTPException(status_code=422, detail="No variants provided")
+    variants = parse_variant_lines(body.variants)
 
-    variants = []
-    for vs in variant_strings:
-        try:
-            variants.append(Variant(vs))
-        except ParseException as e:
-            raise HTTPException(status_code=422, detail=f"Invalid variant '{vs}': {e}")
-
-    if resources is None:
-        resources = config_util.get_default_resources(data_type="cs")
-    if not request_util.check_resources(resources, data_type="cs"):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
-            + ", ".join(config_util.get_resources(data_type="cs")),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range_variants(
         variants,
@@ -831,29 +757,7 @@ async def credible_sets_by_variant_post(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "resource": {"type": "string"},
-                                "version": {"type": "string"},
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                            },
+                            "properties": _CS_JSON_PROPERTIES_WITH_RESOURCE,
                         },
                     },
                     "example": [
@@ -924,45 +828,13 @@ async def credible_sets_by_gene(
     """
     start_time = time.time()
     data_type_filter = _parse_data_types(data_types)
-    if interval not in (95, 99):
-        raise HTTPException(status_code=422, detail="Interval must be 95 or 99")
-    if interval == 99:
-        raise HTTPException(status_code=422, detail="Interval 99 is not supported yet")
+    _validate_interval(interval)
 
-    genes = [g.strip() for g in gene.split(",") if g.strip()]
-    if not genes:
-        raise HTTPException(status_code=422, detail="No valid gene names provided")
+    all_coords = widen_gene_coords(
+        resolve_gene_coords(gene, gene_name_and_position_mapping, logger), window
+    )
 
-    all_coords: dict[str, list] = {}
-    for g in genes:
-        try:
-            coords = gene_name_and_position_mapping.get_coordinates_by_gene_name(g)
-            logger.debug(f"Coordinates for gene {g}: {coords}")
-            for version in coords.keys():
-                if version not in all_coords:
-                    all_coords[version] = []
-                all_coords[version].extend(coords[version])
-        except GeneNotFoundException as e:
-            raise HTTPException(status_code=404, detail=str(e))
-
-    for version in all_coords.keys():
-        all_coords[version] = [
-            {
-                "chrom": pos["chrom"],
-                "gene_start": pos["gene_start"] - window,
-                "gene_end": pos["gene_end"] + window,
-            }
-            for pos in all_coords[version]
-        ]
-
-    if resources is None:  # use all credible set resources if none given
-        resources = config_util.get_default_resources(data_type="cs")
-    if not request_util.check_resources(resources, data_type="cs"):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
-            + ", ".join(config_util.get_resources(data_type="cs")),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range_by_coords(
         coords=all_coords,
@@ -998,32 +870,7 @@ async def credible_sets_by_gene(
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {
-                                "resource": {"type": "string"},
-                                "version": {"type": "string"},
-                                "dataset": {"type": "string"},
-                                "data_type": {"type": "string"},
-                                "trait": {"type": "string"},
-                                "trait_original": {"type": "string"},
-                                "cell_type": {"type": ["string", "null"]},
-                                "chr": {"type": "integer"},
-                                "pos": {"type": "integer"},
-                                "ref": {"type": "string"},
-                                "alt": {"type": "string"},
-                                "mlog10p": {"type": "number"},
-                                "beta": {"type": "number"},
-                                "se": {"type": ["number", "null"]},
-                                "pip": {"type": "number"},
-                                "cs_id": {"type": "string"},
-                                "cs_size": {"type": "integer"},
-                                "cs_min_r2": {"type": "number"},
-                                "aaf": {"type": "number"},
-                                "most_severe": {"type": "string"},
-                                "gene_most_severe": {"type": "string"},
-                                "trait_chr": {"type": "integer"},
-                                "trait_start": {"type": "integer"},
-                                "trait_end": {"type": "integer"},
-                            },
+                            "properties": _CS_QTL_JSON_PROPERTIES,
                         },
                     },
                     "example": [
@@ -1089,31 +936,11 @@ async def credible_sets_by_qtl_gene(
     Get credible sets across resources for a QTL gene or comma-separated list of genes (returns credible sets anywhere in the genome associated with the genes).
     """
     start_time = time.time()
+    _validate_interval(interval)
     data_type_filter = _parse_data_types(data_types)
-    if resources is None:  # use all credible set resources if none given
-        resources = config_util.get_default_resources(data_type="cs")
-    if not request_util.check_resources(resources, data_type="cs"):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available credible set resources: "
-            + ", ".join(config_util.get_resources(data_type="cs")),
-        )
+    resources = _resolve_resources(resources, request_util)
 
-    genes = [g.strip() for g in gene.split(",") if g.strip()]
-    if not genes:
-        raise HTTPException(status_code=422, detail="No valid gene names provided")
-
-    all_coords: dict[str, list] = {}
-    for g in genes:
-        try:
-            coords = gene_name_and_position_mapping.get_coordinates_by_gene_name(g)
-            logger.debug(f"Coordinates for gene {g}: {coords}")
-            for version in coords.keys():
-                if version not in all_coords:
-                    all_coords[version] = []
-                all_coords[version].extend(coords[version])
-        except GeneNotFoundException as e:
-            raise HTTPException(status_code=404, detail=str(e))
+    all_coords = resolve_gene_coords(gene, gene_name_and_position_mapping, logger)
 
     try:
         stream = await data_access.stream_qtl_gene(

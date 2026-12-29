@@ -61,6 +61,28 @@ def _build_sumstats_header_schema(
     return schema
 
 
+def _require_available(resource: str, data_type: str) -> None:
+    available = get_available_resources_and_types()
+    if (resource, data_type) not in available:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No summary stats for resource '{resource}', data type '{data_type}'. "
+            f"Available: {[f'{r}/{dt}' for r, dt in available]}",
+        )
+
+
+def _validate_phenotypes(phenotype_list: list[str]) -> None:
+    """422 unless there is at least one phenotype and each is safe to build a file path from."""
+    if not phenotype_list:
+        raise HTTPException(status_code=422, detail="At least one phenotype is required")
+
+    try:
+        for p in phenotype_list:
+            validate_path_component(p)
+    except ParseException as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 @router.get(
     "/summary_stats/{resource}/{data_type}",
     summary="Get summary statistics for variant(s) and phenotype(s)",
@@ -86,13 +108,7 @@ async def get_summary_stats(
 ) -> Response:
     start_time = time.time()
 
-    available = get_available_resources_and_types()
-    if (resource, data_type) not in available:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No summary stats for resource '{resource}', data type '{data_type}'. "
-            f"Available: {[f'{r}/{dt}' for r, dt in available]}",
-        )
+    _require_available(resource, data_type)
 
     try:
         variant_list = [Variant(v.strip()) for v in variants.split(",") if v.strip()]
@@ -103,14 +119,7 @@ async def get_summary_stats(
         raise HTTPException(status_code=422, detail="At least one variant is required")
 
     phenotype_list = [p.strip() for p in phenotypes.split(",") if p.strip()]
-    if not phenotype_list:
-        raise HTTPException(status_code=422, detail="At least one phenotype is required")
-
-    try:
-        for p in phenotype_list:
-            validate_path_component(p)
-    except ParseException as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    _validate_phenotypes(phenotype_list)
 
     try:
         stream = await sumstats_access.stream_sumstats(
@@ -161,13 +170,7 @@ async def get_summary_stats_by_region(
     """
     start_time = time.time()
 
-    available = get_available_resources_and_types()
-    if (resource, data_type) not in available:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No summary stats for resource '{resource}', data type '{data_type}'. "
-            f"Available: {[f'{r}/{dt}' for r, dt in available]}",
-        )
+    _require_available(resource, data_type)
 
     try:
         (chr, start, end) = request_util.validate_range(region, format)
@@ -175,14 +178,7 @@ async def get_summary_stats_by_region(
         raise HTTPException(status_code=422, detail=str(e))
 
     phenotype_list = [p.strip() for p in phenotypes.split(",") if p.strip()]
-    if not phenotype_list:
-        raise HTTPException(status_code=422, detail="At least one phenotype is required")
-
-    try:
-        for p in phenotype_list:
-            validate_path_component(p)
-    except ParseException as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    _validate_phenotypes(phenotype_list)
 
     try:
         stream = await sumstats_access.stream_sumstats_range(
@@ -227,13 +223,7 @@ async def post_summary_stats(
 ) -> Response:
     start_time = time.time()
 
-    available = get_available_resources_and_types()
-    if (resource, data_type) not in available:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No summary stats for resource '{resource}', data type '{data_type}'. "
-            f"Available: {[f'{r}/{dt}' for r, dt in available]}",
-        )
+    _require_available(resource, data_type)
 
     try:
         variant_list = [Variant(v.strip()) for v in body.variants if v.strip()]
@@ -244,14 +234,7 @@ async def post_summary_stats(
         raise HTTPException(status_code=422, detail="At least one variant is required")
 
     phenotype_list = [p.strip() for p in body.phenotypes if p.strip()]
-    if not phenotype_list:
-        raise HTTPException(status_code=422, detail="At least one phenotype is required")
-
-    try:
-        for p in phenotype_list:
-            validate_path_component(p)
-    except ParseException as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    _validate_phenotypes(phenotype_list)
 
     try:
         stream = await sumstats_access.stream_sumstats(

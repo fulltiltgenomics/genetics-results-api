@@ -30,27 +30,7 @@ cs_header_schema = {
 }
 
 cs_qtl_header_schema = {
-    "resource": str,  # this is added to the header by the api
-    "version": str,  # this is added to the header by the api
-    "dataset": str,
-    "data_type": str,
-    "trait": str,
-    "trait_original": str,
-    "cell_type": str,
-    "chr": int,
-    "pos": int,
-    "ref": str,
-    "alt": str,
-    "mlog10p": float,
-    "beta": float,
-    "se": float,
-    "pip": float,
-    "cs_id": str,
-    "cs_size": int,
-    "cs_min_r2": float,
-    "aaf": float,
-    "most_severe": str,
-    "gene_most_severe": str,
+    **cs_header_schema,
     "trait_chr": int,
     "trait_start": int,
     "trait_end": int,

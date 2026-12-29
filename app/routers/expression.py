@@ -6,10 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 
 import app.config.common as config_common
 import app.config.expression as config
-from app.core.exceptions import (
-    GeneNotFoundException,
-    NotFoundException,
-)
+from app.core.exceptions import NotFoundException
+from app.core.range_endpoints import resolve_gene_coords
 from app.core.responses import range_response
 from app.dependencies import (
     get_data_access_expression,
@@ -126,21 +124,7 @@ async def expression_by_gene(
             + ", ".join([c["resource"] for c in config.expression_data]),
         )
 
-    genes = [g.strip() for g in gene.split(",") if g.strip()]
-    if not genes:
-        raise HTTPException(status_code=422, detail="No valid gene names provided")
-
-    all_coords: dict[str, list] = {}
-    for g in genes:
-        try:
-            coords = gene_name_and_position_mapping.get_coordinates_by_gene_name(g)
-            logger.debug(f"Coordinates for gene {g}: {coords}")
-            for version in coords.keys():
-                if version not in all_coords:
-                    all_coords[version] = []
-                all_coords[version].extend(coords[version])
-        except GeneNotFoundException as e:
-            raise HTTPException(status_code=404, detail=str(e))
+    all_coords = resolve_gene_coords(gene, gene_name_and_position_mapping, logger)
 
     try:
         stream = await data_access_expression.stream_range(

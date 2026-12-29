@@ -54,6 +54,21 @@ _OPTIONAL_FIELDS = (
 )
 
 
+def _int_or_na(value):
+    if value in ("NA", "", None):
+        return "NA"
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return "NA"
+
+
+def _positive_int_or_na(value):
+    """`_int_or_na`, with a zero or negative count also read as NA."""
+    count = _int_or_na(value)
+    return count if count != "NA" and count > 0 else "NA"
+
+
 class MetadataHarmonizer:
     """Harmonizes metadata from different resources into a unified format."""
 
@@ -288,19 +303,11 @@ class MetadataHarmonizer:
         version = config.get("version_label", "")
         resource = config.get("resource", "")
 
-        def safe_int_or_na(value):
-            if value in ("NA", "", None):
-                return "NA"
-            try:
-                return int(value)
-            except (ValueError, TypeError):
-                return "NA"
-
         for item in raw_metadata:
             try:
-                n_cases = safe_int_or_na(item.get("num_cases"))
-                n_controls = safe_int_or_na(item.get("num_controls"))
-                n_samples = safe_int_or_na(item.get("num_samples"))
+                n_cases = _int_or_na(item.get("num_cases"))
+                n_controls = _int_or_na(item.get("num_controls"))
+                n_samples = _int_or_na(item.get("num_samples"))
                 if n_samples == "NA" and n_cases != "NA" and n_controls != "NA":
                     n_samples = n_cases + n_controls
 
@@ -348,18 +355,10 @@ class MetadataHarmonizer:
         version = config.get("version_label", "")
         resource = config.get("resource", "")
 
-        def safe_int_or_na(value):
-            if value in ("NA", "", None):
-                return "NA"
-            try:
-                return int(value)
-            except (ValueError, TypeError):
-                return "NA"
-
         for item in raw_metadata:
             try:
-                n_cases = safe_int_or_na(item.get("num_cases"))
-                n_controls = safe_int_or_na(item.get("num_controls"))
+                n_cases = _int_or_na(item.get("num_cases"))
+                n_controls = _int_or_na(item.get("num_controls"))
                 binary = "num_controls" in item
                 if binary:
                     n_samples = (
@@ -503,19 +502,9 @@ class MetadataHarmonizer:
 
         for item in raw_metadata:
             try:
-                # helper to convert to int or "NA"
-                def safe_int_or_na(value):
-                    if value in (None, "", "NA"):
-                        return "NA"
-                    try:
-                        val = int(value)
-                        return val if val > 0 else "NA"
-                    except (ValueError, TypeError):
-                        return "NA"
-
-                n_samples = safe_int_or_na(item.get("nSamples"))
-                n_cases = safe_int_or_na(item.get("nCases"))
-                n_controls = safe_int_or_na(item.get("nControls"))
+                n_samples = _positive_int_or_na(item.get("nSamples"))
+                n_cases = _positive_int_or_na(item.get("nCases"))
+                n_controls = _positive_int_or_na(item.get("nControls"))
 
                 # determine trait type based on presence of cases
                 trait_type = "binary" if (n_cases != "NA" and n_cases > 0) else "quantitative"
@@ -588,18 +577,9 @@ class MetadataHarmonizer:
 
         for item in raw_metadata:
             try:
-                def safe_int_or_na(value):
-                    if value in ("NA", None, ""):
-                        return "NA"
-                    try:
-                        val = int(value)
-                        return val if val > 0 else "NA"
-                    except (ValueError, TypeError):
-                        return "NA"
-
-                n_cases = safe_int_or_na(item.get("n_cases"))
-                n_controls = safe_int_or_na(item.get("n_controls"))
-                n_cases_defined = safe_int_or_na(item.get("n_cases_defined"))
+                n_cases = _positive_int_or_na(item.get("n_cases"))
+                n_controls = _positive_int_or_na(item.get("n_controls"))
+                n_cases_defined = _positive_int_or_na(item.get("n_cases_defined"))
 
                 # use n_cases_defined if available, otherwise try to sum cases+controls
                 if n_cases_defined != "NA":

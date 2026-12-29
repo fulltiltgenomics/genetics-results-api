@@ -21,10 +21,10 @@ setup_logging()
 logger = logging.getLogger(__name__)
 
 
-class TimedStreamingResponse(StreamingResponse):
-    """
-    Streaming response that logs the total time taken to stream the response.
-    """
+class _TimedResponseMixin:
+    """Logs the total time taken to send the response, client transfer included."""
+
+    _timed_what: str
 
     def __init__(self, content, url, start_time, *args, **kwargs):
         super().__init__(content, *args, **kwargs)
@@ -37,28 +37,16 @@ class TimedStreamingResponse(StreamingResponse):
         finally:
             total_time = time.time() - self.start_time
             logger.info(
-                f"{self.url} total streaming time (including client transfer): {total_time:.3f}s"
+                f"{self.url} total {self._timed_what} time (including client transfer): {total_time:.3f}s"
             )
 
 
-class TimedJSONResponse(JSONResponse):
-    """
-    JSON response that logs the total time taken to send the response.
-    """
+class TimedStreamingResponse(_TimedResponseMixin, StreamingResponse):
+    _timed_what = "streaming"
 
-    def __init__(self, content, url, start_time, *args, **kwargs):
-        super().__init__(content, *args, **kwargs)
-        self.url = url
-        self.start_time = start_time
 
-    async def __call__(self, scope, receive, send):
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            total_time = time.time() - self.start_time
-            logger.info(
-                f"{self.url} total JSON response time (including client transfer): {total_time:.3f}s"
-            )
+class TimedJSONResponse(_TimedResponseMixin, JSONResponse):
+    _timed_what = "JSON response"
 
 
 COLUMNS_HEADER = "X-Columns"

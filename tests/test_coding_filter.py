@@ -118,10 +118,10 @@ def test_range_response_json_coding_only_false_is_unchanged():
 
 
 def test_the_coding_set_is_the_one_the_rest_of_the_suite_uses():
-    """Five copies of this list exist — here, genetics-mcp-server's sdk/plots.py
+    """This list is copied across repos — here, genetics-mcp-server's sdk/plots.py
     `_CODING_CONSEQUENCES` and its chat prompt's Terminology block, and
-    genetics-results-browser's src/utils/coding.ts and bff/coding.ts. They had drifted four
-    ways before being reconciled, so this pins the membership and not only the behaviour.
+    genetics-results-browser's src/utils/coding.ts. Copies drift, so this pins the
+    membership and not only the behaviour.
     """
     assert coding_set == {
         "missense_variant",

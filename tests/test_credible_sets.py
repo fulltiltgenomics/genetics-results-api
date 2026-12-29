@@ -452,6 +452,19 @@ class TestCredibleSetsByGene:
 class TestCredibleSetsByQTLGene:
     """Test /api/v1/credible_sets_by_qtl_gene/{gene} endpoint."""
 
+    @pytest.mark.parametrize("interval", [97, 99])
+    def test_credible_sets_by_qtl_gene_unsupported_interval(
+        self, server_url, test_gene_large_window, interval
+    ):
+        """Only the 95% sets are served; any other interval is refused, not answered with them."""
+        response = requests.get(
+            f"{server_url}/api/v1/credible_sets_by_qtl_gene/{test_gene_large_window}",
+            params={"format": "json", "interval": interval},
+            timeout=10,
+        )
+
+        assert response.status_code == 422
+
     @pytest.mark.parametrize("format", ["tsv", "json"])
     def test_credible_sets_by_qtl_gene_formats(
         self, server_url, test_gene_large_window, format

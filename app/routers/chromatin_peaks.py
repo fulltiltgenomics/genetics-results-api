@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 
 import app.config.chromatin_peaks as config
 import app.config.common as config_common
-from app.core.exceptions import GeneNotFoundException, NotFoundException
-from app.core.responses import range_response
+from app.core.exceptions import GeneNotFoundException
+from app.core.range_endpoints import RangeEndpoints
 from app.dependencies import get_data_access_chromatin_peaks, get_gene_name_mapping
 from app.services.data_access_chromatin_peaks import DataAccessChromatinPeaks
 from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
@@ -15,6 +15,21 @@ from app.services.gene_name_and_position_mapping import GeneNameAndPositionMappi
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_endpoints = RangeEndpoints(
+    config.chromatin_peaks_data, config.chromatin_peaks_header_schema, logger
+)
+
+
+def _coordinates_lookup(
+    gene_name_mapping: GeneNameAndPositionMapping, gencode_version: int | None
+) -> dict | None:
+    """Gene coordinates to annotate rows with, or None: the rows are served without them."""
+    try:
+        return gene_name_mapping.get_coordinates_lookup(gencode_version)
+    except Exception as e:
+        logger.warning(f"Could not load gene coordinates: {e}")
+        return None
 
 
 @router.get(
@@ -137,42 +152,19 @@ async def peak_to_genes(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    if resources is None:
-        resources = [c["resource"] for c in config.chromatin_peaks_data]
+    resources = _endpoints.resolve_resources(resources)
 
-    available_resources = [c["resource"] for c in config.chromatin_peaks_data]
-    invalid_resources = [r for r in resources if r not in available_resources]
-    if invalid_resources:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource(s): {', '.join(invalid_resources)}. Available resources: "
-            + ", ".join(available_resources),
-        )
+    coordinates_lookup = _coordinates_lookup(gene_name_mapping, gencode_version)
 
-    coordinates_lookup = None
-    try:
-        coordinates_lookup = gene_name_mapping.get_coordinates_lookup(gencode_version)
-    except Exception as e:
-        logger.warning(f"Could not load gene coordinates: {e}")
-
-    try:
-        stream = await data_access_chromatin_peaks.stream_by_peak_id(
+    return await _endpoints.respond(
+        request,
+        data_access_chromatin_peaks.stream_by_peak_id(
             peak_id,
             resources,
             config_common.read_chunk_size,
             config_common.response_chunk_size,
             coordinates_lookup=coordinates_lookup,
-        )
-    except NotFoundException as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        logger.exception(e)
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-    return await range_response(
-        str(request.url),
-        stream,
-        config.chromatin_peaks_header_schema,
+        ),
         format,
         start_time,
     )
@@ -252,17 +244,7 @@ async def gene_to_peaks(
     """
     start_time = time.time()
 
-    if resources is None:
-        resources = [c["resource"] for c in config.chromatin_peaks_data]
-
-    available_resources = [c["resource"] for c in config.chromatin_peaks_data]
-    invalid_resources = [r for r in resources if r not in available_resources]
-    if invalid_resources:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource(s): {', '.join(invalid_resources)}. Available resources: "
-            + ", ".join(available_resources),
-        )
+    resources = _endpoints.resolve_resources(resources)
 
     try:
         coords_by_version = gene_name_mapping.get_coordinates_by_gene_name(gene)
@@ -284,31 +266,18 @@ async def gene_to_peaks(
             status_code=404, detail=f"No coordinates found for gene {gene}"
         )
 
-    coordinates_lookup = None
-    try:
-        coordinates_lookup = gene_name_mapping.get_coordinates_lookup(gencode_version)
-    except Exception as e:
-        logger.warning(f"Could not load gene coordinates: {e}")
+    coordinates_lookup = _coordinates_lookup(gene_name_mapping, gencode_version)
 
-    try:
-        stream = await data_access_chromatin_peaks.stream_by_gene(
+    return await _endpoints.respond(
+        request,
+        data_access_chromatin_peaks.stream_by_gene(
             gene_ids,
             loci,
             resources,
             config_common.read_chunk_size,
             config_common.response_chunk_size,
             coordinates_lookup=coordinates_lookup,
-        )
-    except NotFoundException as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        logger.exception(e)
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-    return await range_response(
-        str(request.url),
-        stream,
-        config.chromatin_peaks_header_schema,
+        ),
         format,
         start_time,
     )

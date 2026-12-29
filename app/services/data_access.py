@@ -143,6 +143,53 @@ def _dedup_by_combined_file(
     return result
 
 
+def _expand_to_data_file_ids(resources: list[str]) -> list[str]:
+    """The data file IDs behind each resource; a name that is no resource is taken as an ID."""
+    from app.services.config_util import get_data_file_ids_for_resource
+
+    data_file_ids = []
+    for resource in resources:
+        ids = get_data_file_ids_for_resource(resource)
+        if ids:
+            data_file_ids.extend(ids)
+        else:
+            data_file_ids.append(resource)
+    return data_file_ids
+
+
+async def _merge_range_streams(
+    accesses_and_iterators: list[tuple],
+    data_type: str,
+    variant: Variant | set[Variant] | None,
+    resource_filter: set[bytes],
+    out_chunk_size: int,
+) -> AsyncGenerator[bytes, None]:
+    """Merge the opened per-file range streams into one sorted, chunked TSV stream.
+
+    Rows are emitted under the first file's header with resource and version prepended.
+    """
+    accesses, chunk_iterators = zip(*accesses_and_iterators)
+
+    columns = exome_variant_columns if data_type == "exome" else cs_variant_columns
+
+    line_iterators = [
+        tsv_line_iterator(
+            iterator, access.get_header(), columns, variant, resource_filter
+        )
+        for access, iterator in zip(accesses, chunk_iterators)
+    ]
+    header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
+    sort_key_fn = create_sort_key(header_with_resources, SORT_CONFIG_CS)
+    # prime each file's first (network-bound) tabix read concurrently so they
+    # overlap instead of serializing inside merge()'s sequential heap seeding
+    merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
+    header_line = (
+        b"resource\tversion\t" + b"\t".join(accesses[0].get_header()) + b"\n"
+    )
+
+    return chunk_iterator(merged_iterator, header_line, out_chunk_size)
+
+
 class DataAccessObject(BaseDataAccessObject):
     """Abstract base class for data access operations for a specific resource and data type."""
 
@@ -611,17 +658,7 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
         variant: Variant | None = None,
     ) -> AsyncGenerator[bytes, None]:
         """Stream data for a chromosome range from multiple resources. If variant is provided, limit data to the variant."""
-        from app.services.config_util import get_data_file_ids_for_resource
-
-        # expand resource names to data file IDs
-        data_file_ids = []
-        for resource in resources:
-            ids = get_data_file_ids_for_resource(resource)
-            if ids:
-                data_file_ids.extend(ids)
-            else:
-                # fallback: treat as data file ID directly
-                data_file_ids.append(resource)
+        data_file_ids = _expand_to_data_file_ids(resources)
 
         # dedup data file IDs that share the same combined file (tabix it once)
         data_file_ids = _dedup_by_combined_file(data_file_ids, data_type)
@@ -652,27 +689,9 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
                 f"No data files available for resources: {resources}"
             )
 
-        accesses, chunk_iterators = zip(*accesses_and_iterators)
-
-        # select column config based on data type
-        columns = exome_variant_columns if data_type == "exome" else cs_variant_columns
-
-        line_iterators = [
-            tsv_line_iterator(
-                iterator, access.get_header(), columns, variant, resource_filter
-            )
-            for access, iterator in zip(accesses, chunk_iterators)
-        ]
-        header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
-        sort_key_fn = create_sort_key(header_with_resources, SORT_CONFIG_CS)
-        # prime each file's first (network-bound) tabix read concurrently so they
-        # overlap instead of serializing inside merge()'s sequential heap seeding
-        merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
-        header_line = (
-            b"resource\tversion\t" + b"\t".join(accesses[0].get_header()) + b"\n"
+        return await _merge_range_streams(
+            accesses_and_iterators, data_type, variant, resource_filter, out_chunk_size
         )
-
-        return chunk_iterator(merged_iterator, header_line, out_chunk_size)
 
     async def stream_range_variants(
         self,
@@ -683,15 +702,7 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
         out_chunk_size: int,
     ) -> AsyncGenerator[bytes, None]:
         """Stream data for multiple variants from multiple resources using a single tabix -R call per data file."""
-        from app.services.config_util import get_data_file_ids_for_resource
-
-        data_file_ids = []
-        for resource in resources:
-            ids = get_data_file_ids_for_resource(resource)
-            if ids:
-                data_file_ids.extend(ids)
-            else:
-                data_file_ids.append(resource)
+        data_file_ids = _expand_to_data_file_ids(resources)
 
         data_file_ids = _dedup_by_combined_file(data_file_ids, data_type)
         resource_filter = {r.encode() for r in resources}
@@ -719,24 +730,9 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
                 f"No data files available for resources: {resources}"
             )
 
-        accesses, chunk_iterators = zip(*accesses_and_iterators)
-
-        columns = exome_variant_columns if data_type == "exome" else cs_variant_columns
-
-        line_iterators = [
-            tsv_line_iterator(
-                iterator, access.get_header(), columns, variant_set, resource_filter
-            )
-            for access, iterator in zip(accesses, chunk_iterators)
-        ]
-        header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
-        sort_key_fn = create_sort_key(header_with_resources, SORT_CONFIG_CS)
-        merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
-        header_line = (
-            b"resource\tversion\t" + b"\t".join(accesses[0].get_header()) + b"\n"
+        return await _merge_range_streams(
+            accesses_and_iterators, data_type, variant_set, resource_filter, out_chunk_size
         )
-
-        return chunk_iterator(merged_iterator, header_line, out_chunk_size)
 
     async def stream_range_by_coords(
         self,
@@ -748,17 +744,7 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
         variant: Variant | None = None,
     ) -> AsyncGenerator[bytes, None]:
         """Stream data for a chromosome range from multiple resources. If variant is provided, limit data to the variant."""
-        from app.services.config_util import get_data_file_ids_for_resource
-
-        # expand resource names to data file IDs
-        data_file_ids = []
-        for resource in resources:
-            ids = get_data_file_ids_for_resource(resource)
-            if ids:
-                data_file_ids.extend(ids)
-            else:
-                # fallback: treat as data file ID directly
-                data_file_ids.append(resource)
+        data_file_ids = _expand_to_data_file_ids(resources)
 
         data_file_ids = _dedup_by_combined_file(data_file_ids, data_type)
         resource_filter = {r.encode() for r in resources}
@@ -812,25 +798,9 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
         if not accesses_and_iterators:
             raise NotFoundException(f"No data found for resources: {resources}")
 
-        accesses, chunk_iterators = zip(*accesses_and_iterators)
-
-        # select column config based on data type
-        columns = exome_variant_columns if data_type == "exome" else cs_variant_columns
-
-        line_iterators = [
-            tsv_line_iterator(
-                iterator, access.get_header(), columns, variant, resource_filter
-            )
-            for access, iterator in zip(accesses, chunk_iterators)
-        ]
-        header_with_resources = [b"resource", b"version"] + accesses[0].get_header()
-        sort_key_fn = create_sort_key(header_with_resources, SORT_CONFIG_CS)
-        merged_iterator = merge(*await start_iterators(line_iterators), key=sort_key_fn)
-        header_line = (
-            b"resource\tversion\t" + b"\t".join(accesses[0].get_header()) + b"\n"
+        return await _merge_range_streams(
+            accesses_and_iterators, data_type, variant, resource_filter, out_chunk_size
         )
-
-        return chunk_iterator(merged_iterator, header_line, out_chunk_size)
 
     async def stream_qtl_gene(
         self,
@@ -842,17 +812,7 @@ class DataAccess(BaseDataAccess[DataAccessObject]):
         interval: Literal[95, 99],
     ) -> AsyncGenerator[bytes, None]:
         """Stream data for a QTL gene from multiple resources."""
-        from app.services.config_util import get_data_file_ids_for_resource
-
-        # expand resource names to data file IDs
-        data_file_ids = []
-        for resource in resources:
-            ids = get_data_file_ids_for_resource(resource)
-            if ids:
-                data_file_ids.extend(ids)
-            else:
-                # fallback: treat as data file ID directly
-                data_file_ids.append(resource)
+        data_file_ids = _expand_to_data_file_ids(resources)
 
         # create access objects concurrently, skipping data files that don't support this data type
         async def _get_access(data_file_id: str):

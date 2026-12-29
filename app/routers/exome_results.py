@@ -6,11 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 
 import app.config.common as config_common
 import app.config.exome_results as config_exome_results
-from app.core.exceptions import (
-    GeneNotFoundException,
-    NotFoundException,
-    ParseException,
-)
+from app.core.exceptions import NotFoundException, ParseException
+from app.core.range_endpoints import resolve_gene_coords, widen_gene_coords
 from app.core.responses import (
     TimedJSONResponse,
     TimedStreamingResponse,
@@ -90,6 +87,19 @@ _EXAMPLE_JSON_ROW_WITH_RESOURCE = {
     "version": "NA",
     **_EXAMPLE_JSON_ROW,
 }
+
+
+def _resolve_resources(resources: list[str] | None, request_util: RequestUtil) -> list[str]:
+    """Default to every exome resource; 404 on an unknown one."""
+    if resources is None:
+        resources = list(config_exome_results.resource_to_exome_data_file_ids.keys())
+    if not request_util.check_resources(resources):
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unrecognized resource in {resources}. Available exome resources: "
+            + ", ".join(config_exome_results.resource_to_exome_data_file_ids.keys()),
+        )
+    return resources
 
 
 @router.get(
@@ -257,14 +267,7 @@ async def exome_results_by_region(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    if resources is None:  # use all exome resources if none given
-        resources = list(config_exome_results.resource_to_exome_data_file_ids.keys())
-    if not request_util.check_resources(resources):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available exome resources: "
-            + ", ".join(config_exome_results.resource_to_exome_data_file_ids.keys()),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range(
         chr,
@@ -338,14 +341,7 @@ async def exome_results_by_variant(
     except ParseException as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    if resources is None:  # use all exome resources if none given
-        resources = list(config_exome_results.resource_to_exome_data_file_ids.keys())
-    if not request_util.check_resources(resources):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available exome resources: "
-            + ", ".join(config_exome_results.resource_to_exome_data_file_ids.keys()),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     stream = await data_access.stream_range(
         var.chr,
@@ -420,40 +416,11 @@ async def exome_results_by_gene(
     """
     start_time = time.time()
 
-    genes = [g.strip() for g in gene.split(",") if g.strip()]
-    if not genes:
-        raise HTTPException(status_code=422, detail="No valid gene names provided")
+    all_coords = widen_gene_coords(
+        resolve_gene_coords(gene, gene_name_and_position_mapping, logger), window
+    )
 
-    all_coords: dict[str, list] = {}
-    for g in genes:
-        try:
-            coords = gene_name_and_position_mapping.get_coordinates_by_gene_name(g)
-            logger.debug(f"Coordinates for gene {g}: {coords}")
-            for version in coords.keys():
-                if version not in all_coords:
-                    all_coords[version] = []
-                all_coords[version].extend(coords[version])
-        except GeneNotFoundException as e:
-            raise HTTPException(status_code=404, detail=str(e))
-
-    for version in all_coords.keys():
-        all_coords[version] = [
-            {
-                "chrom": pos["chrom"],
-                "gene_start": pos["gene_start"] - window,
-                "gene_end": pos["gene_end"] + window,
-            }
-            for pos in all_coords[version]
-        ]
-
-    if resources is None:  # use all exome resources if none given
-        resources = list(config_exome_results.resource_to_exome_data_file_ids.keys())
-    if not request_util.check_resources(resources):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unrecognized resource in {resources}. Available exome resources: "
-            + ", ".join(config_exome_results.resource_to_exome_data_file_ids.keys()),
-        )
+    resources = _resolve_resources(resources, request_util)
 
     try:
         stream = await data_access.stream_range_by_coords(
