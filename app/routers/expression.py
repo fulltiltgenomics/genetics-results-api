@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
@@ -8,7 +7,7 @@ import app.config.common as config_common
 import app.config.expression as config
 from app.core.exceptions import NotFoundException
 from app.core.range_endpoints import resolve_gene_coords
-from app.core.responses import range_response
+from app.core.responses import FormatQuery, range_response
 from app.dependencies import (
     get_data_access_expression,
     get_gene_name_mapping,
@@ -95,9 +94,7 @@ async def expression_by_gene(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     request_util: RequestUtil = Depends(get_request_util),
     data_access_expression: DataAccessExpression = Depends(get_data_access_expression),
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),

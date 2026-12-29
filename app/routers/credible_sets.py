@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel
@@ -14,6 +13,7 @@ from app.core.range_endpoints import (
     widen_gene_coords,
 )
 from app.core.responses import (
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     columns_header,
@@ -176,9 +176,7 @@ async def credible_sets_by_phenotype(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -268,9 +266,7 @@ async def credible_sets_by_phenotype_leads(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="json", description="Response format"
-    ),
+    format: FormatQuery = "json",
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
     """
@@ -384,9 +380,7 @@ async def credible_sets_by_id(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -512,9 +506,7 @@ async def credible_sets_by_region(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -620,9 +612,7 @@ async def credible_sets_by_variant(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -703,9 +693,7 @@ async def credible_sets_by_variant_post(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -811,9 +799,7 @@ async def credible_sets_by_gene(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -920,9 +906,7 @@ async def credible_sets_by_qtl_gene(
     interval: int = Query(
         default=95, description="Credible set threshold (95 or 99)", ge=95, le=99
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     coding_only: bool = Query(
         default=False,
         description="If true, return only coding variants (by inline most_severe consequence)",
@@ -1033,9 +1017,7 @@ async def get_credible_set_stats(
         description="Data file ID (e.g., finngen_gwas) or resource name (e.g., finngen)",
         examples=["finngen_gwas"],
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     stats_service: CredibleSetStatsService = Depends(get_credible_set_stats_service),
 ) -> Response:
     """

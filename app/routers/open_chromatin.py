@@ -1,12 +1,12 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 import app.config.common as config_common
 import app.config.open_chromatin as config
 from app.core.range_endpoints import RangeEndpoints, parse_chrom_pos
+from app.core.responses import FormatQuery
 from app.dependencies import get_data_access_open_chromatin
 from app.services.data_access_open_chromatin import (
     DataAccessObjectOpenChromatin,
@@ -55,9 +55,7 @@ async def open_chromatin_by_region(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessOpenChromatin = Depends(get_data_access_open_chromatin),
 ) -> Response:
     """Get all open-chromatin peaks overlapping the region [start, end]."""
@@ -95,9 +93,7 @@ async def open_chromatin_by_variant(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessOpenChromatin = Depends(get_data_access_open_chromatin),
 ) -> Response:
     """Get all open-chromatin peaks overlapping the variant's position."""
@@ -152,9 +148,7 @@ async def open_chromatin_by_peak(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessOpenChromatin = Depends(get_data_access_open_chromatin),
 ) -> Response:
     """Get all open-chromatin peaks overlapping the region defined by a peak_id."""

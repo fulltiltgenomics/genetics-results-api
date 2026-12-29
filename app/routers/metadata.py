@@ -1,10 +1,10 @@
 import json
 import logging
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from app.core.responses import FormatQuery
 from app.dependencies import get_data_access
 from app.services import config_util
 from app.services.data_access import DataAccess
@@ -95,9 +95,7 @@ def _tsv_cell(value) -> str:
 )
 async def resource_metadata(
     resource: str = Path(..., description="Data resource", examples=["finngen"]),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     phenotypes: str | None = Query(
         default=None,
         description="Optional comma-separated phenotype codes: only their rows are returned "
@@ -210,9 +208,7 @@ def _trait_map_tsv(trait_map: dict) -> str:
 )
 async def trait_name_mapping(
     request: Request,
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
     """

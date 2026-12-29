@@ -1,11 +1,11 @@
 import logging
 import time
-from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 from app.config.gene_disease import gene_disease
 from app.core.responses import (
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     verified_columns_header,
@@ -79,9 +79,7 @@ router = APIRouter()
 async def get_gene_disease(
     request: Request,
     gene_name: str = Path(..., description="Gene symbol", examples=["BRCA1"]),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_disease_data: GeneDiseaseData = Depends(get_gene_disease_data),
 ):
     """

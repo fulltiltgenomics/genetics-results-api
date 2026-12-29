@@ -1,13 +1,13 @@
 import logging
 import time
-from typing import AsyncGenerator, Literal
+from typing import AsyncGenerator
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel
 
 import app.config.common as config_common
 from app.core.exceptions import GeneNotFoundException, NotFoundException, ParseException
-from app.core.responses import DATASET_VERSION_HEADER, range_response
+from app.core.responses import DATASET_VERSION_HEADER, FormatQuery, range_response
 from app.core.variant import Variant
 from app.dependencies import get_gene_name_mapping, get_variant_annotation_service
 from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
@@ -107,9 +107,7 @@ async def get_variant_annotation(
         default=None, description="Genomic region (e.g. 1:13668-14506)"
     ),
     gene: str | None = Query(default=None, description="Gene name (e.g. BRCA2)"),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     service: VariantAnnotationService = Depends(get_variant_annotation_service),
     gene_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
@@ -173,9 +171,7 @@ async def post_variant_annotation(
     request: Request,
     source: str = Path(..., description="Annotation source name", examples=["finngen"]),
     body: VariantAnnotationRequest = ...,
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     service: VariantAnnotationService = Depends(get_variant_annotation_service),
 ) -> Response:
     start_time = time.time()

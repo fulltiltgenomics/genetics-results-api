@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from typing import AsyncGenerator, Literal
+from typing import AsyncGenerator
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
@@ -14,6 +14,7 @@ from app.config.gene_based_results import (
 from app.core.exceptions import GeneNotFoundException, NotFoundException
 from app.core.limits import narrow_hint
 from app.core.responses import (
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     columns_header,
@@ -180,9 +181,7 @@ async def gene_based(
             "return only their mlog10p_burden > 4 hits and the other datasets every row."
         ),
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
     data_access: DataAccess = Depends(get_data_access),
     _=Depends(ensure_gcs_token),
@@ -323,9 +322,7 @@ async def gene_based_results_by_phenotype(
         description="Phenotype or study code",
         examples=["categorical_41210_both_sexes_S068_"],
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
     """

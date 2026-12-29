@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel
@@ -8,7 +7,7 @@ from pydantic import BaseModel
 import app.config.common as config_common
 from app.config.summary_stats import get_available_resources_and_types
 from app.core.exceptions import NotFoundException, ParseException
-from app.core.responses import range_response
+from app.core.responses import FormatQuery, range_response
 from app.core.variant import Variant
 from app.dependencies import get_request_util, get_sumstats_data_access
 from app.services.gcloud_tabix_base import validate_path_component
@@ -103,7 +102,7 @@ async def get_summary_stats(
     phenotypes: str = Query(
         ..., description="Comma-separated phenotype codes, e.g. T2D,BMI"
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     sumstats_access: SumstatsDataAccess = Depends(get_sumstats_data_access),
 ) -> Response:
     start_time = time.time()
@@ -157,7 +156,7 @@ async def get_summary_stats_by_region(
     phenotypes: str = Query(
         ..., description="Comma-separated phenotype codes, e.g. T2D,BMI"
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     request_util: RequestUtil = Depends(get_request_util),
     sumstats_access: SumstatsDataAccess = Depends(get_sumstats_data_access),
 ) -> Response:
@@ -218,7 +217,7 @@ async def post_summary_stats(
     resource: str,
     data_type: str,
     body: SummaryStatsRequest,
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     sumstats_access: SumstatsDataAccess = Depends(get_sumstats_data_access),
 ) -> Response:
     start_time = time.time()

@@ -10,7 +10,7 @@ from app.core.exceptions import (
     ParseException,
 )
 from app.core.range_endpoints import parse_variant_lines
-from app.core.responses import verified_columns_header
+from app.core.responses import FormatQuery, verified_columns_header
 from app.core.variant import Variant
 from app.dependencies import get_gene_name_mapping
 from app.services.gene_name_and_position_mapping import (
@@ -137,9 +137,7 @@ async def genes_in_region(
         default="protein_coding", description="Type of genes to return"
     ),
     gencode_version: str = Query(default=None, description="Gencode version to use"),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
     try:
@@ -262,9 +260,7 @@ async def nearest_genes(
         default=False,
         description="If true, returns HGNC symbol if for a gene gencode has only ENSG id and HGNC symbol is available",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
     try:
@@ -370,9 +366,7 @@ async def nearest_genes_post(
         default=False,
         description="If true, returns HGNC symbol if for a gene gencode has only ENSG id and HGNC symbol is available",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
     """

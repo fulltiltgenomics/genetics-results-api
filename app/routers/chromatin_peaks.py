@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
@@ -8,6 +7,7 @@ import app.config.chromatin_peaks as config
 import app.config.common as config_common
 from app.core.exceptions import GeneNotFoundException
 from app.core.range_endpoints import RangeEndpoints
+from app.core.responses import FormatQuery
 from app.dependencies import get_data_access_chromatin_peaks, get_gene_name_mapping
 from app.services.data_access_chromatin_peaks import DataAccessChromatinPeaks
 from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
@@ -130,9 +130,7 @@ async def peak_to_genes(
         default=None,
         description="GENCODE version to use for gene coordinates (default: latest available)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access_chromatin_peaks: DataAccessChromatinPeaks = Depends(get_data_access_chromatin_peaks),
     gene_name_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
@@ -226,9 +224,7 @@ async def gene_to_peaks(
         default=None,
         description="GENCODE version to use for gene coordinates (default: latest available)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access_chromatin_peaks: DataAccessChromatinPeaks = Depends(get_data_access_chromatin_peaks),
     gene_name_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:

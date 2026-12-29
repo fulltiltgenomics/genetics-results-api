@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 
 import app.config.cell_type_expression as config
 from app.core.exceptions import GeneNotFoundException
-from app.core.responses import DATASET_VERSION_HEADER, range_response
+from app.core.responses import DATASET_VERSION_HEADER, FormatQuery, range_response
 from app.dependencies import get_data_access_cell_type_expression, get_gene_name_mapping
 from app.services.data_access_cell_type_expression import (
     CellTypeExpressionAccess,
@@ -100,7 +100,7 @@ async def cell_type_expression(
             "suppressed, are absent."
         ),
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     data_access: CellTypeExpressionAccess = Depends(get_data_access_cell_type_expression),
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:

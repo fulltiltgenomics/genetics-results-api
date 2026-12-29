@@ -1,8 +1,8 @@
 import logging
 import time
-from typing import AsyncIterator, Literal
+from typing import Annotated, AsyncIterator, Literal
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.responses import Response
 
@@ -19,6 +19,9 @@ from app.core.streams import (
 
 setup_logging()
 logger = logging.getLogger(__name__)
+
+# the response format nearly every route takes; the route states its own default
+FormatQuery = Annotated[Literal["tsv", "json"], Query(description="Response format")]
 
 
 class _TimedResponseMixin:

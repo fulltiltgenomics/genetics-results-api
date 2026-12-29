@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from typing import AsyncGenerator, AsyncIterator, Literal
+from typing import AsyncGenerator, AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -10,6 +10,7 @@ import app.config.protein_structure_contract as contract
 from app.core.exceptions import GeneNotFoundException, ParseException
 from app.core.responses import (
     DATASET_VERSION_HEADER,
+    FormatQuery,
     columns_header,
     range_response,
     verified_columns_header,
@@ -324,7 +325,7 @@ _ROWS_RESPONSES = {
 async def residues(
     request: Request,
     protein: str = _PROTEIN,
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     data_access: ProteinStructureData = Depends(get_protein_structure),
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
@@ -357,7 +358,7 @@ async def residues(
 async def features(
     request: Request,
     protein: str = _PROTEIN,
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     data_access: ProteinStructureData = Depends(get_protein_structure),
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
 ) -> Response:
@@ -395,7 +396,7 @@ async def features(
 async def scores(
     request: Request,
     protein: str = _PROTEIN,
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     predictor: list[str] | None = Query(
         default=None,
         description=(

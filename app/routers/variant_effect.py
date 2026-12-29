@@ -1,11 +1,11 @@
 import logging
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 import app.config.common as config_common
 import app.config.variant_effect as config
 from app.core.range_endpoints import RangeEndpoints
+from app.core.responses import FormatQuery
 from app.dependencies import get_data_access_variant_effect, get_gene_name_mapping
 from app.services.data_access_variant_effect import DataAccessVariantEffect
 from app.services.gene_name_and_position_mapping import GeneNameAndPositionMapping
@@ -54,9 +54,7 @@ async def variant_effect_by_variant(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessVariantEffect = Depends(get_data_access_variant_effect),
 ) -> Response:
     """Get predicted variant effects at a variant's position.
@@ -95,9 +93,7 @@ async def variant_effect_by_region(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessVariantEffect = Depends(get_data_access_variant_effect),
 ) -> Response:
     """Get predicted variant effects for every scored variant in the region [start, end]."""
@@ -137,9 +133,7 @@ async def variant_effect_by_gene(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccessVariantEffect = Depends(get_data_access_variant_effect),
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(
         get_gene_name_mapping

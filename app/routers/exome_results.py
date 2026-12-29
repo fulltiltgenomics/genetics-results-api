@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
@@ -9,6 +8,7 @@ import app.config.exome_results as config_exome_results
 from app.core.exceptions import NotFoundException, ParseException
 from app.core.range_endpoints import resolve_gene_coords, widen_gene_coords
 from app.core.responses import (
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     columns_header,
@@ -138,9 +138,7 @@ async def exome_results_by_phenotype(
         description="Phenotype or study code",
         examples=["categorical_41210_both_sexes_S068_"],
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
     """
@@ -251,9 +249,7 @@ async def exome_results_by_region(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available exome resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     request_util: RequestUtil = Depends(get_request_util),
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
@@ -325,9 +321,7 @@ async def exome_results_by_variant(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available exome resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     request_util: RequestUtil = Depends(get_request_util),
     data_access: DataAccess = Depends(get_data_access),
 ) -> Response:
@@ -404,9 +398,7 @@ async def exome_results_by_gene(
         default=None,
         description="Comma-separated list of resources to get data from (if not given, all available exome resources are used)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(get_gene_name_mapping),
     request_util: RequestUtil = Depends(get_request_util),
     data_access: DataAccess = Depends(get_data_access),

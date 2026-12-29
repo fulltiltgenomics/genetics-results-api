@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
@@ -15,7 +14,7 @@ from app.config.hla import (
 )
 from app.config.summary_stats import get_available_resources_and_types
 from app.core.exceptions import NotFoundException, ParseException
-from app.core.responses import range_response
+from app.core.responses import FormatQuery, range_response
 from app.dependencies import get_sumstats_data_access
 from app.services.gcloud_tabix_base import validate_path_component
 from app.services.sumstats_data_access import SumstatsDataAccess
@@ -99,7 +98,7 @@ async def get_hla_associations(
         description="Optional comma-separated HLA gene filter, e.g. HLA-B,HLA-DQB1. "
         "Omit for every typed gene.",
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     sumstats_access: SumstatsDataAccess = Depends(get_sumstats_data_access),
 ) -> Response:
     """

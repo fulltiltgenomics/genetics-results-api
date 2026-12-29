@@ -1,6 +1,5 @@
 import logging
 import time
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
@@ -12,7 +11,7 @@ from app.core.exceptions import (
     NotFoundException,
     ParseException,
 )
-from app.core.responses import range_response
+from app.core.responses import FormatQuery, range_response
 from app.core.variant import Variant
 from app.dependencies import get_data_access_coloc, get_gene_name_mapping
 from app.services.data_access_coloc import DataAccessColoc
@@ -107,9 +106,7 @@ async def colocalization_by_variant(
         default=False,
         description="Include credible set variant statistics in the response",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access_coloc: DataAccessColoc = Depends(get_data_access_coloc),
 ) -> Response:
     """
@@ -196,9 +193,7 @@ async def colocalization_by_variant_filtered(
         default=False,
         description="Return dual format response (including columns for both traits)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access_coloc: DataAccessColoc = Depends(get_data_access_coloc),
 ) -> Response:
     """
@@ -347,9 +342,7 @@ async def colocalization_by_credible_set_id(
         default=False,
         description="Return dual format response (including columns for both traits)",
     ),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     data_access_coloc: DataAccessColoc = Depends(get_data_access_coloc),
 ) -> Response:
     """
@@ -409,9 +402,7 @@ async def colocalization_by_credible_set_id(
 async def colocalization_by_gene(
     request: Request,
     gene: str = Path(..., description="Gene name or Ensembl gene id", examples=["IL23R"]),
-    format: Literal["tsv", "json"] = Query(
-        default="tsv", description="Response format"
-    ),
+    format: FormatQuery = "tsv",
     gene_name_and_position_mapping: GeneNameAndPositionMapping = Depends(
         get_gene_name_mapping
     ),

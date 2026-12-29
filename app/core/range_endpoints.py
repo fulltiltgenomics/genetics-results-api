@@ -3,6 +3,7 @@ and the path and body parsing several routers have in common.
 
 The route declarations stay in each router, because their paths, parameters and
 descriptions are that router's OpenAPI surface; what a handler does once called is here.
+The exception is `format`, which means the same on every route: `responses.FormatQuery`.
 """
 
 import logging

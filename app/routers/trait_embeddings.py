@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, StringConstraints
@@ -9,6 +9,7 @@ import app.config.trait_embeddings as config
 from app.core.responses import (
     DATASET_VERSION_HEADER,
     EMBEDDING_MODEL_HEADER,
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     verified_columns_header,
@@ -124,7 +125,7 @@ async def trait_search(
     min_similarity: float = Query(
         default=0.0, ge=-1.0, le=1.0, description="Drop traits whose similarity is below this"
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     access: TraitEmbeddingAccess = Depends(get_trait_embeddings),
 ):
     """

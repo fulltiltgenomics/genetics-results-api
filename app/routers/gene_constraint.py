@@ -1,11 +1,11 @@
 import logging
 import time
-from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 import app.config.gene_constraint as config
 from app.core.responses import (
+    FormatQuery,
     TimedJSONResponse,
     TimedStreamingResponse,
     verified_columns_header,
@@ -84,7 +84,7 @@ async def get_gene_constraint(
         description="Gene symbol (case-insensitive) or Ensembl gene id, with or without version",
         examples=["PCSK9"],
     ),
-    format: Literal["tsv", "json"] = Query(default="tsv", description="Response format"),
+    format: FormatQuery = "tsv",
     gene_constraint_data: GeneConstraintData = Depends(get_gene_constraint_data),
 ):
     """
