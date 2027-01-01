@@ -100,7 +100,7 @@ not just the docs here — this repo's own docs cannot detect that class of drif
 2. Data access uses tabix-indexed files on Google Cloud Storage via htslib
 3. Configuration-driven: resources/datasets defined in `app/config/` modules
 4. Authentication via JWT tokens with public endpoint decorator `@is_public`
-5. Most tests are integration tests driven over HTTP; `pytest` boots the app in-process on a free port, `pytest --server-url <url>` targets a running deployment instead
+5. Integration tests are driven over HTTP; `pytest` boots the app in-process on a free port, `pytest --server-url <url>` targets a running deployment instead
 
 
 # Running
